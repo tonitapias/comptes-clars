@@ -1,165 +1,184 @@
 # 💸 Comptes Clars
 
-**Comptes Clars** és una aplicació web progressiva (PWA) per gestionar i dividir despeses de viatges i grups de manera justa i sense complicacions. Permet fer un seguiment de qui ha pagat què i calcula automàticament els deutes per liquidar els comptes amb el mínim nombre de transaccions possible.
+Aplicació web per repartir les despeses d'un viatge, un sopar o qualsevol grup: apuntes qui ha pagat què i et diu qui ha de pagar a qui per quedar en pau. Funciona al mòbil i a l'ordinador, i es pot instal·lar com una app.
 
-![Estat del projecte](https://img.shields.io/badge/Estat-En%20Producci%C3%B3-green)
-![Llicència](https://img.shields.io/badge/Llic%C3%A8ncia-MIT-blue)
+**👉 [comptes-clars.vercel.app](https://comptes-clars.vercel.app/)**
+
+[![CI](https://github.com/tonitapias/comptes-clars/actions/workflows/ci.yml/badge.svg)](https://github.com/tonitapias/comptes-clars/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%2B%20Auth-FFCA28?logo=firebase&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%2B%20Auth-FFCA28?logo=firebase&logoColor=black)
+[![Llicència](https://img.shields.io/badge/Llic%C3%A8ncia-MIT-blue)](./LICENSE)
 
-## ✨ Funcionalitats Principals
+## Com s'utilitza
 
-* **👥 Gestió de Grups i Viatges:** Crea grups il·limitats i comparteix-los amb un codi curt o un enllaç/QR d'invitació.
-* **💰 Registre de Despeses Flexible:**
-  * **Repartiment Igualitari:** Divideix entre tots o només entre persones específiques.
-  * **Repartiment Exacte:** Assigna un import concret a cada persona.
-  * **Per Parts o Percentatges:** Ideal quan algú ha de pagar més (o menys) que la resta — p. ex. algú compta per 2, o el 40%.
-* **👨‍👩‍👧 Parelles i Famílies:** Indica a "Grup" quantes persones representa cada participant i les despeses noves es reparteixen soles per persona (modificable a cada despesa).
-* **🙋 Gent que s'Uneix Tard:** L'app avisa si algú nou no surt a les despeses anteriors i permet triar a quines afegir-lo, veient abans què li tocarà pagar.
-* **💱 Múltiples Monedes:** Suport per a EUR, USD, GBP, JPY i MXN, amb format numèric localitzat per moneda.
-* **📊 Càlcul de Balanços en Temps Real:** Visualitza a l'instant qui deu diners i a qui, amb precisió de cèntims (tot l'import es representa com a enters, mai en coma flotant).
-* **🔄 Algoritme de Liquidació Intel·ligent:** Calcula el nombre mínim de transferències necessàries perquè tothom quedi en pau.
-* **💳 Liquidació de Deutes:** Marca un deute com a pagat (efectiu, Bizum, transferència o targeta) i mantén l'historial de totes les liquidacions, amb opció d'anul·lar-les.
-* **📝 Registre d'Activitat:** Cada acció del grup (despesa afegida, editada o esborrada, algú que s'hi uneix, un deute liquidat...) queda enregistrada amb qui i quan.
-* **📄 Exportació de Dades:** Genera un informe PDF del viatge, o descarrega'n una còpia de seguretat completa en JSON.
-* **📱 PWA Instal·lable:** Funciona com una app nativa al mòbil, amb suport *offline* (les dades es desen localment i se sincronitzen quan torna la connexió). El que encara no ha arribat al servidor es marca com a «Pendent d'enviar».
-* **🔐 Autenticació:** Entra amb Google o amb correu i contrasenya. Pots afegir participants que encara no tenen compte (queden com a "convidats"); més endavant poden reclamar el seu perfil vinculant-hi el seu propi compte.
-* **✨ Detalls d'Experiència:** Feedback hàptic, animacions natives i algun *Easter Egg* interactiu amagat per l'app.
+1. **Crea un grup.** Comença en euros; mentre no hi hagi despeses, als ajustos pots triar USD, GBP, JPY o MXN.
+2. **Convida la gent** amb un enllaç, un codi QR o el codi del grup. Qui tingui el codi hi pot entrar, així que comparteix-lo només amb qui toqui.
+3. **Apunta les despeses** a mesura que surtin.
+4. **Obre «Saldar»** per veure els pagaments pendents i marca'ls quan estiguin fets.
 
-## 🏗️ Arquitectura, Rendiment i Seguretat
+## Què pot fer
 
-* **Estat Aïllat:** Contextos de React separats (dades del viatge vs. despeses) per evitar re-renders innecessaris de la UI.
-* **Transaccions Atòmiques:** Ús de `writeBatch` de Firestore perquè una escriptura (despesa + registre d'activitat, per exemple) no pugui quedar a mig fer.
-* **Lectures Optimitzades:** Subcol·leccions per a despeses, pagaments i registre d'activitat (en lloc d'arrays creixents al document del viatge) i paginació dels *listeners* en temps real.
-* **Type Safety:** Validació d'entrada amb Zod i *branded types* (`MoneyCents`) perquè un import en cèntims no es pugui confondre mai amb un número qualsevol.
-* **Regles de seguretat de Firestore** escopades per pertinença al viatge, amb una suite de tests d'integració pròpia contra l'emulador real (`npm run test:rules`) que s'executa a cada canvi via CI.
-* **Firebase App Check** (reCAPTCHA v3) en producció, per protegir Firestore de tràfic que no vingui de l'app real.
-* **Monitorització d'errors** en producció amb Sentry.
+### Participants
 
-## 🛠️ Tecnologies Utilitzades
+- **Gent sense compte.** A «Grup» pots afegir algú només amb el nom i ja surt a les despeses com a «Convidat».
+- **Sense duplicats.** Quan un convidat entra amb el seu compte, l'app li pregunta «Qui ets?». Si tria el seu nom, es queda aquella mateixa fitxa amb les despeses i els pagaments que ja tenia. Si s'equivoca, es pot corregir amb «Soc jo» o desvinculant el compte.
+- **Parelles i famílies.** Cada participant pot representar fins a 20 persones, i les despeses noves proposen el repartiment per persona.
+- **Gent que arriba tard.** Si algú no surt a les despeses anteriors, l'app avisa i deixa triar a quines afegir-lo, ensenyant abans què li tocarà pagar.
 
-* **Frontend:** [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/), [React Router](https://reactrouter.com/)
-* **Estils i UI:** [Tailwind CSS](https://tailwindcss.com/), [Lucide React](https://lucide.dev/) (icones)
-* **Backend:** [Firebase Firestore](https://firebase.google.com/docs/firestore), [Firebase Authentication](https://firebase.google.com/docs/auth) i [App Check](https://firebase.google.com/docs/app-check)
-* **Validació i Tipatge:** [Zod](https://zod.dev/)
-* **Generació de PDF:** [jsPDF](https://github.com/parallax/jsPDF) i [jspdf-autotable](https://github.com/simonbengtsson/jspdf-autotable)
-* **Internacionalització:** [i18next](https://www.i18next.com/) / react-i18next (infraestructura preparada; ara mateix el contingut només està en català)
-* **Monitorització:** [Sentry](https://sentry.io/)
-* **Tests i qualitat:** [Vitest](https://vitest.dev/) (motor de càlcul), [@firebase/rules-unit-testing](https://firebase.google.com/docs/rules/unit-tests) (regles de Firestore), [ESLint 9](https://eslint.org/) + typescript-eslint
+Per exemple, una casa de 400 € per a en Toni, en Pere (que ve amb la parella) i la Marta:
 
-## 📱 Estructura del Projecte
+| Participant | Persones | Li toca |
+| --- | ---: | ---: |
+| Toni | 1 | 100 € |
+| Pere | 2 | 200 € |
+| Marta | 1 | 100 € |
+
+### Despeses
+
+- **Quatre maneres de repartir:** a parts iguals, amb imports exactes, per parts o per percentatges, entre tothom o només entre alguns.
+- **Entre qui es reparteix**, visible a cada despesa: «entre tots» o «entre 2 de 3».
+- **Categories, cerca i filtres**, amb el total de cada categoria.
+
+### Saldar comptes
+
+- **Pocs pagaments.** L'app agrupa els deutes i proposa, com a màxim, un pagament menys que participants.
+- **Pagaments fets.** Es marquen com a efectiu, Bizum, banc o altres, i es poden anul·lar.
+- **Informe en PDF** amb el resum, els balanços, els pagaments pendents i el detall de cada moviment.
+
+### El dia a dia
+
+- **Sense connexió** pots consultar el grup i apuntar despeses. El que encara no ha arribat al servidor surt com a «Pendent d'enviar» i s'envia sol en tornar la xarxa. Unir-se a un grup o canviar-ne els participants sí que demana connexió.
+- **En temps real:** els canvis dels altres apareixen sense recarregar.
+- **Activitat:** queda anotat qui ha fet cada canvi i quan.
+- **Accés** amb Google o amb correu i contrasenya.
+- **Mode clar i fosc**, i algun *easter egg* amagat.
+
+## Com està fet
+
+| Peça | Tecnologia |
+| --- | --- |
+| Interfície | [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [React Router](https://reactrouter.com/), [Tailwind CSS](https://tailwindcss.com/), [Lucide](https://lucide.dev/) |
+| Compilació i PWA | [Vite](https://vite.dev/), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) |
+| Dades i accés | [Cloud Firestore](https://firebase.google.com/docs/firestore), [Firebase Authentication](https://firebase.google.com/docs/auth), [App Check](https://firebase.google.com/docs/app-check) |
+| Validació | [Zod](https://zod.dev/) |
+| PDF | [jsPDF](https://github.com/parallax/jsPDF), [jspdf-autotable](https://github.com/simonbengtsson/jsPDF-AutoTable) |
+| Textos | [i18next](https://www.i18next.com/) (de moment, només en català) |
+| Errors en producció | [Sentry](https://sentry.io/) |
+| Proves | [Vitest](https://vitest.dev/), [rules-unit-testing](https://firebase.google.com/docs/rules/unit-tests), [ESLint](https://eslint.org/) |
+
+Decisions que convé conèixer abans de tocar el codi:
+
+- **Els diners són cèntims enters**, mai decimals. El tipus `MoneyCents` evita barrejar-los amb un número qualsevol, i els cèntims que sobren d'una divisió es reparteixen sempre igual.
+- **Un participant no és un compte.** Cada fitxa té un `id` propi i, si la persona ha entrat, el seu compte a `linkedUid`. Per això un convidat pot connectar el compte sense que es mogui cap despesa.
+- **Els canvis i la seva anotació a l'activitat es desen junts.** Unir-se, afegir convidats i vincular o desvincular comptes es fa en una transacció, perquè dues persones alhora no es quedin la mateixa fitxa.
+- **Les regles de Firestore limiten l'accés als membres.** Només ells poden llegir i escriure les despeses. Qui s'uneix pot crear la seva fitxa o quedar-se la d'un convidat lliure, i res més.
+
+Les dades de cada grup:
+
+```text
+artifacts/comptes-clars-v1/public/data/trips/trip_<codi>
+├── (document)    # Nom, moneda, participants i membres
+├── expenses/     # Despeses
+├── payments/     # Pagaments ja fets
+└── logs/         # Activitat
+```
+
+I el codi:
 
 ```text
 src/
-├── components/       # Components de UI pur (Botons, Avatars, Toasts...)
-│   ├── modals/       # Finestres modals (Crear despesa, Grup, Ajustos...)
-│   └── trip/         # Vistes específiques (Llistes de despeses, Balanços, Easter Eggs...)
-├── config/           # Inicialització de Firebase, rutes de Firestore i regles de negoci
-├── context/          # Providers d'estat global (Auth, Trip)
-├── hooks/            # Custom Hooks (càlculs, mutacions, migració de dades, estat offline...)
-├── pages/            # Vistes arrel (LandingPage, TripPage)
-├── services/         # Capa de serveis (crides a Firestore, transaccions)
-├── types/            # Definicions de TypeScript i branded types
-├── utils/            # Formatadors, validació, exportació i gestió d'errors
-└── App.tsx           # Enrutament i layout principal
+├── components/   # Interfície: peces comunes, auth/, landing/, modals/ i trip/
+├── config/       # Firebase, rutes de Firestore, regles de negoci i textos
+├── constants/    # Textos de la interfície
+├── context/      # Sessió i grup obert
+├── hooks/        # Lectura en temps real, accions i formularis
+├── pages/        # Inici i grup
+├── services/     # Motor de càlcul i escriptures a Firestore
+├── types/        # Tipus de dades
+└── utils/        # Repartiment, convidats, validació, formats i PDF
 
-firestore-tests/       # Tests d'integració de firestore.rules (npm run test:rules)
-functions/              # Cloud Functions (esquelet preparat per a lògica de servidor futura)
+firestore.rules   # Regles de seguretat
+firestore-tests/  # Proves de les regles
 ```
 
-## 🚀 Instal·lació i Desenvolupament en Local
+## Posar-lo en marxa
 
-### 1. Clonar el repositori
+Cal [Node.js](https://nodejs.org/) (20.19 o posterior de la versió 20, o bé 22.12 o més nou) i un projecte de Firebase propi.
+
+### 1. Descarrega'l
 
 ```bash
 git clone https://github.com/tonitapias/comptes-clars.git
 cd comptes-clars
-```
-
-### 2. Instal·lar dependències
-
-```bash
 npm install
 ```
 
-### 3. Configurar Firebase
+### 2. Prepara Firebase
 
-1. Crea un projecte a [Firebase Console](https://console.firebase.google.com/).
-2. Habilita **Firestore Database** i **Authentication** (mètodes: Google i Correu/contrasenya).
-3. Crea un fitxer **`.env.local`** a l'arrel del projecte (no `.env` — aquest sí que està al `.gitignore`) amb les teves credencials web:
+A la [consola de Firebase](https://console.firebase.google.com/), crea un projecte, activa-hi **Firestore Database** i **Authentication** (amb Google i amb correu i contrasenya) i registra-hi una app web.
+
+Després crea el fitxer `.env.local` a l'arrel amb les dades d'aquesta app web. Fes servir aquest nom i no `.env`, que Git no ignora:
 
 ```env
-VITE_FIREBASE_API_KEY=la_teva_api_key
-VITE_FIREBASE_AUTH_DOMAIN=el_teu_projecte.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=el_teu_projecte_id
-VITE_FIREBASE_STORAGE_BUCKET=el_teu_projecte.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=el_teu_sender_id
-VITE_FIREBASE_APP_ID=el_teu_app_id
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
 
-# Opcionals — l'app funciona sense, però amb menys cobertura
-VITE_FIREBASE_MEASUREMENT_ID=el_teu_measurement_id   # Firebase Analytics
-VITE_RECAPTCHA_SITE_KEY=la_teva_site_key             # App Check (reCAPTCHA Enterprise), només en producció
-VITE_SENTRY_DSN=el_teu_dsn                           # Monitorització d'errors
+# Opcionals
+# App Check: clau de reCAPTCHA v3 (no Enterprise). Només s'activa en producció.
+VITE_RECAPTCHA_SITE_KEY=
+# Avisos d'errors amb Sentry
+VITE_SENTRY_DSN=
 ```
 
-4. **Desplega les regles de seguretat de Firestore.** Sense aquest pas, el projecte de Firebase que acabes de crear no tindrà cap regla real aplicada:
+### 3. Desplega les regles de seguretat
+
+Indica sempre el teu projecte: el del repositori (`.firebaserc`) és el de l'app publicada.
 
 ```bash
-npm install -g firebase-tools   # si encara no la tens
-firebase login
-firebase use --add              # tria el teu projecte, alias "default"
-firebase deploy --only firestore:rules
+npx firebase login
+npx firebase deploy --only firestore:rules --project EL_TEU_PROJECTE_ID
 ```
 
-### 4. Executar l'entorn de desenvolupament
+### 4. Engega'l
 
 ```bash
 npm run dev
 ```
 
-## ✅ Tests
+S'obre a <http://localhost:5173>.
 
-```bash
-npm run test          # Suite de tests unitaris (motor de càlcul de despeses)
-npm run lint           # ESLint
-npm run type-check     # Comprovació de tipus amb tsc
-npm run test:rules     # Tests d'integració de firestore.rules contra l'emulador local
-                        # (requereix Java 21+ instal·lat)
-```
+## Proves
 
-## 📦 Desplegament
+| Ordre | Què comprova |
+| --- | --- |
+| `npm test -- --run` | Càlculs, repartiments i convidats |
+| `npm run test:rules` | Regles de seguretat, contra l'emulador de Firestore (cal Java 21 o posterior) |
+| `npm run type-check` | Tipus |
+| `npm run lint` | Estil i errors habituals |
+| `npm run build` | Que es pot compilar |
 
-El projecte està preparat per a **Vercel**. El fitxer `vercel.json` gestiona l'enrutament de la SPA i envia la capçalera `Cross-Origin-Opener-Policy: same-origin-allow-popups`, necessària perquè l'autenticació amb Google via finestra emergent funcioni correctament en mòbil.
+[GitHub Actions](https://github.com/tonitapias/comptes-clars/actions) les passa totes a cada canvi a `main` i a cada *pull request*.
 
-```bash
-npm i -g vercel
-vercel --prod
-```
+> A Windows, si `test:rules` diu que el port 8080 està ocupat, segurament l'emulador anterior s'ha quedat obert: tanca el procés `java.exe` que el fa servir.
 
-Les regles de Firestore **no** es despleguen amb Vercel — són independents del *hosting* del frontend. Si les modifiques, cal tornar a fer `firebase deploy --only firestore:rules`.
+## Publicar
 
-## 🤝 Contribució
+L'app i les regles es publiquen per separat. Si un canvi necessita regles noves, **desplega primer les regles**: si no, l'app nova pot demanar permisos que el servidor encara no dona.
 
-Les contribucions són benvingudes:
+1. **Regles:** `npx firebase deploy --only firestore:rules`, amb `--project` si no és el projecte de l'app publicada.
+2. **App:** Vercel la publica sola amb cada canvi a `main`.
 
-1. Fes un *Fork* del projecte.
-2. Crea una branca per a la teva funcionalitat (`git checkout -b feature/NovaFuncio`).
-3. Fes *commit* dels teus canvis (`git commit -m 'feat: Afegeix nova funció'`).
-4. Puja-ho al teu repositori (`git push origin feature/NovaFuncio`).
-5. Obre un *Pull Request*.
+Per publicar-ne una còpia teva, importa el repositori a [Vercel](https://vercel.com/) i afegeix-hi les mateixes variables d'entorn. Afegeix també el teu domini als dominis autoritzats de Firebase Authentication i treu d'`index.html` l'script de Cloudflare Web Analytics, que és el de l'app original. El fitxer `vercel.json` ja porta la configuració de rutes i la capçalera que necessita l'accés amb Google.
 
-## 📄 Llicència
+## Contribuir
 
-Aquest projecte es distribueix sota la llicència **MIT**. Consulta el fitxer [`LICENSE`](./LICENSE) per als detalls.
+Les propostes són benvingudes: obre una [incidència](https://github.com/tonitapias/comptes-clars/issues) per comentar-ho o envia directament un *pull request*. Abans d'enviar-lo, passa les proves de la taula de dalt.
 
----
+## Llicència
 
-<div align="center">
-<p>
-Fet amb ❤️ per <a href="https://github.com/tonitapias" target="_blank"><b>Toni Tapias</b></a>
-</p>
-<p>
-Comptes Clars © 2026
-</p>
-</div>
+[MIT](./LICENSE) © 2026 [Toni Tapias](https://github.com/tonitapias)
