@@ -45,8 +45,8 @@ export default function TripSettingsModal({
     setIsSubmitting(true);
     try {
       const currency = CURRENCIES.find(c => c.code === selectedCurrencyCode) || CURRENCIES[0];
-      await onUpdate(name, currency);
-      onClose();
+      const isUpdated = await onUpdate(name, currency);
+      if (isUpdated) onClose();
     } catch (error) {
       console.error(error);
       trigger('error');

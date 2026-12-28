@@ -59,6 +59,9 @@ export function useTripModals() {
   // Modals amb dades complexes
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  // Canvia a cada obertura i fa de `key` del modal: com que LazyModal el manté
+  // muntat, sense això una "Nova Despesa" heretava l'import i el títol de l'anterior.
+  const [expenseModalSession, setExpenseModalSession] = useState(0);
 
   const [settleModalData, setSettleModalData] = useState<Settlement | null>(null);
   
@@ -71,6 +74,7 @@ export function useTripModals() {
   
   const openExpenseModal = (expense: Expense | null = null) => {
     setEditingExpense(expense);
+    setExpenseModalSession(session => session + 1);
     setIsExpenseModalOpen(true);
   };
 
@@ -114,7 +118,7 @@ export function useTripModals() {
     // Estats exposats
     isSettingsOpen, setSettingsOpen,
     isActivityOpen, setActivityOpen,
-    isExpenseModalOpen, editingExpense,
+    isExpenseModalOpen, editingExpense, expenseModalSession,
     settleModalData, setSettleModalData,
     isGroupModalOpen, groupModalTab,
     confirmAction,

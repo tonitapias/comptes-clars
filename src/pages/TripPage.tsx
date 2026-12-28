@@ -45,7 +45,7 @@ function TripView() {
 
   // FIX: Afegim tripData?.payments || [] com a tercer argument
   const { 
-    filteredExpenses, balances, categoryStats, settlements, 
+    filteredExpenses, balances, visibleBalances, categoryStats, settlements, 
     totalGroupSpending, displayedTotal, isSearching 
   } = useTripCalculations(
     expenses, 
@@ -60,7 +60,7 @@ function TripView() {
   useEffect(() => {
     if (isOffline) {
       if (!loading) {
-        showToast('Sense connexió a Internet. Mode lectura.', 'warning', Infinity);
+        showToast('Sense connexió a Internet. Els canvis es desaran aquí i se sincronitzaran després.', 'warning', Infinity);
         wasOffline.current = true;
       }
     } else if (wasOffline.current) {
@@ -72,7 +72,8 @@ function TripView() {
 
   const userBalance = (() => {
     if (!currentUser || !tripData) return 0;
-    const tripUser = tripData.users.find(u => u.id === currentUser.uid);
+    // `u.id` és l'identificador intern dins del viatge; el compte va a `linkedUid`.
+    const tripUser = tripData.users.find(u => u.linkedUid === currentUser.uid);
     if (!tripUser) return 0;
     const bal = balances.find(b => b.userId === tripUser.id);
     return bal ? unbrand(bal.amount) : 0;
@@ -97,7 +98,7 @@ function TripView() {
     // Import dinàmic: jsPDF només es descarrega quan l'usuari exporta de debò.
     const { generatePDF } = await import('../utils/exportPdf');
     // Fixem que li passem `tripData.payments` just abans de `balances`
-    generatePDF(tripData.name, expenses, tripData.payments || [], balances, settlements, tripData.users, currency.symbol);
+    generatePDF(tripData.name, expenses, tripData.payments || [], visibleBalances, settlements, tripData.users, currency.symbol);
   };
 
   const renderExpenses = () => {
@@ -123,7 +124,7 @@ function TripView() {
     );
   };
 
-  const renderBalances = () => <BalancesView balances={balances} categoryStats={categoryStats} onFilterCategory={handleCategorySelect} />;
+  const renderBalances = () => <BalancesView balances={visibleBalances} categoryStats={categoryStats} onFilterCategory={handleCategorySelect} />;
   const renderSettlements = () => <SettlementsView settlements={settlements} onSettle={modals.setSettleModalData} />;
 
   if (loading) {

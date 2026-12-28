@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { calculateBalances, calculateSettlements,} from './billingService';
 import { TripUser, Expense, toCents, CategoryId } from '../types';
+import { ExpenseSchema } from '../utils/validation';
+import { buildDefaultShares } from '../utils/splitForm';
 
 // --- HELPERS PER ALS TESTS ---
 const mockUser = (id: string, name: string): TripUser => ({
@@ -121,6 +123,26 @@ describe('Billing Service (Core Logic)', () => {
       expect(balances.find(b => b.userId === 'u1')?.amount).toBe(2000);  // u1 rep el 100%
       expect(balances.find(b => b.userId === 'u2')?.amount).toBe(-1000); // u2 paga la meitat
       expect(balances.find(b => b.userId === 'u3')?.amount).toBe(-1000); // u3 paga la meitat
+    });
+
+    it('reparteix per persones: 2 sols, 2 famílies de 5 i 2 parelles', () => {
+      const group: TripUser[] = [
+        mockUser('anna', 'Anna'),
+        mockUser('bernat', 'Bernat'),
+        { ...mockUser('puig', 'Família Puig'), headcount: 5 },
+        { ...mockUser('roca', 'Família Roca'), headcount: 5 },
+        { ...mockUser('marc', 'Parella Marc-Laia'), headcount: 2 },
+        { ...mockUser('joan', 'Parella Joan-Pere'), headcount: 2 }
+      ];
+      // Mateix camí que el formulari: textos -> validació Zod -> motor de càlcul
+      const data = ExpenseSchema.parse({
+        title: 'Sopar', amount: '160', payer: 'anna', category: 'food', date: '2026-12-28',
+        involved: group.map(u => u.id), splitType: 'shares', splitDetails: buildDefaultShares(group)
+      });
+      const balances = calculateBalances([{ ...data, id: 'sopar' } as unknown as Expense], group);
+      const byId = Object.fromEntries(balances.map(b => [b.userId, b.amount]));
+
+      expect(byId).toEqual({ anna: 15000, bernat: -1000, puig: -5000, roca: -5000, marc: -2000, joan: -2000 });
     });
 
     it('should return 0 balances when there are no expenses', () => {

@@ -15,6 +15,7 @@
   * **Repartiment Igualitari:** Divideix entre tots o només entre persones específiques.
   * **Repartiment Exacte:** Assigna un import concret a cada persona.
   * **Per Parts o Percentatges:** Ideal quan algú ha de pagar més (o menys) que la resta — p. ex. algú compta per 2, o el 40%.
+* **👨‍👩‍👧 Parelles i Famílies:** Indica a "Grup" quantes persones representa cada participant i les despeses noves es reparteixen soles per persona (modificable a cada despesa).
 * **💱 Múltiples Monedes:** Suport per a EUR, USD, GBP, JPY i MXN, amb format numèric localitzat per moneda.
 * **📊 Càlcul de Balanços en Temps Real:** Visualitza a l'instant qui deu diners i a qui, amb precisió de cèntims (tot l'import es representa com a enters, mai en coma flotant).
 * **🔄 Algoritme de Liquidació Intel·ligent:** Calcula el nombre mínim de transferències necessàries perquè tothom quedi en pau.

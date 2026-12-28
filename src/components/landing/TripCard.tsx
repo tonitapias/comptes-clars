@@ -4,6 +4,7 @@ import { User } from 'firebase/auth';
 import { TripData } from '../../types';
 import Avatar from '../Avatar';
 import { formatDate } from '../../utils/formatters';
+import { getActiveUsers } from '../../utils/participants';
 
 interface TripCardProps {
     trip: TripData;
@@ -14,6 +15,7 @@ interface TripCardProps {
 
 export default function TripCard({ trip, currentUser, onNavigate, onLeave }: TripCardProps) {
     const currentUserInfo = trip.users?.find(u => u.linkedUid === currentUser.uid);
+    const activeUsers = getActiveUsers(trip.users || []);
     const dateStr = trip.createdAt ? formatDate(trip.createdAt) : '---';
     
     return (
@@ -47,7 +49,7 @@ export default function TripCard({ trip, currentUser, onNavigate, onLeave }: Tri
                 {/* Footer Card: Avatars i Status */}
                 <div className="flex items-center justify-between mt-auto">
                     <div className="flex -space-x-2 pl-1">
-                        {trip.users?.slice(0, 3).map((u, i) => (
+                        {activeUsers.slice(0, 3).map((u, i) => (
                             <Avatar 
                                 key={i}
                                 name={u.name}
@@ -56,9 +58,9 @@ export default function TripCard({ trip, currentUser, onNavigate, onLeave }: Tri
                                 className="border-2 border-white dark:border-slate-900"
                             />
                         ))}
-                        {(trip.users?.length || 0) > 3 && (
+                        {activeUsers.length > 3 && (
                             <div className="w-8 h-8 rounded-full border-2 border-white dark:border-slate-900 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold text-content-muted shadow-sm">
-                                +{trip.users.length - 3}
+                                +{activeUsers.length - 3}
                             </div>
                         )}
                     </div>

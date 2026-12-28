@@ -3,10 +3,12 @@
 import { useMemo, useDeferredValue } from 'react';
 import type { Expense, TripUser, MoneyCents, Payment } from '../types';
 import * as billingService from '../services/billingService';
+import { getVisibleBalances } from '../utils/participants';
 
 interface CalculationsResult {
   filteredExpenses: Expense[];
   balances: ReturnType<typeof billingService.calculateBalances>;
+  visibleBalances: ReturnType<typeof billingService.calculateBalances>;
   categoryStats: ReturnType<typeof billingService.calculateCategoryStats>;
   settlements: ReturnType<typeof billingService.calculateSettlements>;
   totalGroupSpending: MoneyCents;
@@ -80,6 +82,7 @@ export function useTripCalculations(
   [filteredExpenses]);
 
   const balances = useMemo(() => billingService.calculateBalances(expenses, users, payments), [expenses, users, payments]);
+  const visibleBalances = useMemo(() => getVisibleBalances(balances, users), [balances, users]);
   const categoryStats = useMemo(() => billingService.calculateCategoryStats(expenses), [expenses]);
   const settlements = useMemo(() => billingService.calculateSettlements(balances), [balances]);
   const totalGroupSpending = useMemo(() => billingService.calculateTotalSpending(expenses), [expenses]);
@@ -87,6 +90,7 @@ export function useTripCalculations(
   return { 
     filteredExpenses,
     balances, 
+    visibleBalances,
     categoryStats, 
     settlements, 
     totalGroupSpending, 

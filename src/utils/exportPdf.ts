@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Expense, Settlement, Balance, TripUser, Payment } from '../types';
 import { CATEGORIES } from './constants';
+import { countPeople, formatHeadcount, getActiveUsers } from './participants';
 
 // Extensió de tipus per evitar 'as any'
 interface jsPDFWithPlugin extends jsPDF {
@@ -69,7 +70,9 @@ export const generatePDF = (
   // 2. RESUM EXECUTIU (KPIs)
   const validExpenses = expenses.filter(e => e.category !== 'transfer');
   const totalSpending = validExpenses.reduce((acc, curr) => acc + curr.amount, 0);
-  const avgPerPerson = users.length > 0 ? totalSpending / users.length : 0;
+  // Per persona real, no per participant: una família de 5 compta per 5.
+  const peopleCount = countPeople(users);
+  const avgPerPerson = peopleCount > 0 ? totalSpending / peopleCount : 0;
 
   doc.setFontSize(14);
   doc.setTextColor(...COLORS.primary);
@@ -86,7 +89,8 @@ export const generatePDF = (
   doc.setFont('helvetica', 'bold');
   doc.text(formatMoney(totalSpending, currencySymbol), 60, finalY + 8);
   doc.text(formatMoney(avgPerPerson, currencySymbol), 60, finalY + 14);
-  doc.text(`${users.filter(u => !u.isDeleted).length}`, 60, finalY + 20);
+  const activeCount = getActiveUsers(users).length;
+  doc.text(peopleCount > activeCount ? `${activeCount} (${formatHeadcount(peopleCount)})` : `${activeCount}`, 60, finalY + 20);
 
   // 3. DESGLOSSAMENT PER CATEGORIA
   const stats: Record<string, number> = {};

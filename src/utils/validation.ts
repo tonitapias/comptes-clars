@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { SPLIT_TYPES, CATEGORIES, CURRENCIES } from './constants';
+import { BUSINESS_RULES } from '../config/businessRules';
 
 // --- EXTRACCIÓ DE VALORS PER A ZOD ---
 const SPLIT_TYPE_VALUES = Object.values(SPLIT_TYPES) as [string, ...string[]];
@@ -68,6 +69,11 @@ const MoneyAmountSchema = z.preprocess(
 
 // --- SCHEMAS ---
 
+export const HeadcountSchema = z.number()
+  .int("El nombre de persones ha de ser enter")
+  .min(1, "Hi ha d'haver almenys una persona")
+  .max(BUSINESS_RULES.MAX_HEADCOUNT, `Màxim ${BUSINESS_RULES.MAX_HEADCOUNT} persones per participant`);
+
 export const TripUserSchema = z.object({
   id: z.string().min(1), 
   name: z.string().trim().min(1, "El nom no pot estar buit").max(30, "El nom és massa llarg (màx 30)"),
@@ -75,7 +81,8 @@ export const TripUserSchema = z.object({
   isAuth: z.boolean().optional(),
   linkedUid: z.string().optional().nullable(),
   photoUrl: z.string().url().optional().nullable(),
-  isDeleted: z.boolean().optional()
+  isDeleted: z.boolean().optional(),
+  headcount: HeadcountSchema.optional()
 });
 
 // Forma base de l'objecte (sense les regles creuades de sota), perquè `updateExpense`

@@ -1,5 +1,5 @@
 // src/hooks/useTripMutations.ts
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { parseAppError } from '../utils/errorHandler';
@@ -10,6 +10,7 @@ import { Currency, Settlement, Payment, Expense, PaymentMethodId, TripData, unbr
 import { LITERALS } from '../constants/literals';
 import { BUSINESS_RULES } from '../config/businessRules';
 import { TripService } from '../services/tripService';
+import { onLateWriteError, WriteOutcome } from '../utils/pendingWrites';
 
 // --- DICCIONARI DE FALLBACKS D'ERROR ---
 const LEAVE_ERRORS_FALLBACK: Record<string, string> = {
@@ -91,9 +92,16 @@ export function useTripMutations() {
   const showToast = useCallback((msg: string, type: ToastType = 'success', duration?: number) => setToast({ msg, type, duration }), []);
   const clearToast = useCallback(() => setToast(null), []);
 
-  const notifySuccess = useCallback((msg: string) => {
-    showToast(isOffline ? `${msg} ${t('COMMON.OFFLINE_PENDING', '(Desat localment)')}` : msg, isOffline ? 'warning' : 'success');
+  const notifySuccess = useCallback((msg: string, outcome?: WriteOutcome) => {
+    const isPending = isOffline || outcome === 'pending';
+    showToast(isPending ? `${msg} ${t('COMMON.OFFLINE_PENDING', LITERALS.COMMON.OFFLINE_PENDING)}` : msg, isPending ? 'warning' : 'success');
   }, [isOffline, showToast, t]);
+
+  // Un canvi desat en local que el servidor rebutja més tard desapareix de la
+  // pantalla: cal dir-ho, perquè en el seu moment vam confirmar que estava desat.
+  useEffect(() => onLateWriteError((error) => {
+    showToast(`${t('ERRORS.LATE_WRITE_REJECTED', LITERALS.ERRORS.LATE_WRITE_REJECTED)} ${parseAppError(error, t)}`, 'error', 8000);
+  }), [showToast, t]);
 
   const requireOnlineForCritical = useCallback((): boolean => {
     if (isOffline) {
@@ -124,9 +132,13 @@ export function useTripMutations() {
   
   const updateTripSettings = useCallback(async (name: string, currency: Currency) => {
     try {
-      await actions.updateTripSettings(name, new Date().toISOString(), currency);
+      const res = await actions.updateTripSettings(name, new Date().toISOString(), currency);
+      if (!res.success) {
+        showToast(res.error || t('ACTIONS.UPDATE_ERROR', LITERALS.ACTIONS.UPDATE_ERROR), 'error');
+        return false;
+      }
       const isCurrencyUpdate = Boolean(currency);
-      notifySuccess(t(isCurrencyUpdate ? 'ACTIONS.UPDATE_SETTINGS_SUCCESS' : 'ACTIONS.UPDATE_NAME_SUCCESS'));
+      notifySuccess(t(isCurrencyUpdate ? 'ACTIONS.UPDATE_SETTINGS_SUCCESS' : 'ACTIONS.UPDATE_NAME_SUCCESS'), res.data);
       return true;
     } catch (e: unknown) { 
       showToast(parseAppError(e, t), 'error'); 
@@ -143,7 +155,7 @@ export function useTripMutations() {
           id: `temp-${Date.now()}`, from: settlement.from, to: settlement.to, amount: settlement.amount, date: new Date().toISOString(), method
         };
         await evaluateSettledState(expenses, [...(tripData.payments || []), simulatedPayment]);
-        notifySuccess(t('ACTIONS.SETTLE_SUCCESS', 'Deute saldat correctament'));
+        notifySuccess(t('ACTIONS.SETTLE_SUCCESS', 'Deute saldat correctament'), res.data);
         return true;
       }
       showToast(res.error || t('ACTIONS.SETTLE_ERROR', LITERALS.ACTIONS.SETTLE_ERROR), 'error');
@@ -159,7 +171,7 @@ export function useTripMutations() {
       const res = await actions.deleteExpense(id);
       if (res.success) {
         await evaluateSettledState(expenses.filter(e => e.id !== id), tripData.payments || []);
-        notifySuccess(t('ACTIONS.DELETE_EXPENSE_SUCCESS', LITERALS.ACTIONS.DELETE_EXPENSE_SUCCESS));
+        notifySuccess(t('ACTIONS.DELETE_EXPENSE_SUCCESS', LITERALS.ACTIONS.DELETE_EXPENSE_SUCCESS), res.data);
         return true;
       }
       showToast(res.error || t('ACTIONS.DELETE_EXPENSE_ERROR', LITERALS.ACTIONS.DELETE_EXPENSE_ERROR), 'error');
@@ -173,9 +185,9 @@ export function useTripMutations() {
     if (!tripData) return false;
     try {
       const currentPayments = tripData.payments || [];
-      await TripService.deletePayment(tripData.id, id, currentPayments);
+      const outcome = await TripService.deletePayment(tripData.id, id, currentPayments);
       await evaluateSettledState(expenses, currentPayments.filter(p => p.id !== id));
-      notifySuccess(t('ACTIONS.CANCEL_SETTLEMENT_SUCCESS', 'Liquidació anul·lada correctament'));
+      notifySuccess(t('ACTIONS.CANCEL_SETTLEMENT_SUCCESS', 'Liquidació anul·lada correctament'), outcome);
       return true;
     } catch (e: unknown) { 
       showToast(parseAppError(e, t), 'error'); return false;
@@ -244,10 +256,25 @@ export function useTripMutations() {
     }
   }, [actions, tripData, expenses, showToast, t, notifySuccess, requireOnlineForCritical]);
 
+  const updateHeadcount = useCallback(async (targetUserId: string, headcount: number) => {
+    if (!requireOnlineForCritical()) return false;
+    const res = await actions.updateHeadcount(targetUserId, headcount);
+    if (!res.success) {
+      showToast(res.error || t('ERRORS.UNEXPECTED', LITERALS.ERRORS.UNEXPECTED), 'error');
+      return false;
+    }
+    notifySuccess(t('ACTIONS.UPDATE_HEADCOUNT_SUCCESS', LITERALS.ACTIONS.UPDATE_HEADCOUNT_SUCCESS));
+    return true;
+  }, [actions, showToast, t, notifySuccess, requireOnlineForCritical]);
+
   const joinTrip = useCallback(async () => {
      if (!requireOnlineForCritical() || !currentUser) return;
      try {
-         await actions.joinTrip(currentUser);
+         const res = await actions.joinTrip(currentUser);
+         if (!res.success) {
+             showToast(res.error || t('ACTIONS.JOIN_TRIP_ERROR', LITERALS.ACTIONS.JOIN_TRIP_ERROR), 'error');
+             return;
+         }
          notifySuccess(t('ACTIONS.JOIN_TRIP_SUCCESS', LITERALS.ACTIONS.JOIN_TRIP_SUCCESS));
      } catch(e: unknown) { 
          showToast(parseAppError(e, t), 'error');
@@ -271,8 +298,8 @@ export function useTripMutations() {
   }, [actions, navigate, showToast, t, tripData, currentUser, requireOnlineForCritical]); 
 
   const memoizedMutations = useMemo(() => ({
-    updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, joinTrip, deleteTrip
-  }), [updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, joinTrip, deleteTrip]);
+    updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, joinTrip, deleteTrip
+  }), [updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, joinTrip, deleteTrip]);
 
   return { toast, showToast, clearToast, mutations: memoizedMutations };
 }

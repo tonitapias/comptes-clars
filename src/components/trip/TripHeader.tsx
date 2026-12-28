@@ -5,6 +5,7 @@ import { useTripMeta } from '../../context/TripContext';
 import { useTheme } from '../../hooks/useTheme';
 import { formatCurrency } from '../../utils/formatters';
 import { toCents } from '../../types';
+import { BUSINESS_RULES } from '../../config/businessRules';
 
 interface TripHeaderProps {
   displayedTotal: number;
@@ -33,8 +34,9 @@ export default function TripHeader({
 
   const { name, currency } = tripData;
 
-  const isOwed = userBalance > 0.50;
-  const owes = userBalance < -0.50;
+  // `userBalance` va en cèntims: mateix marge que la pestanya de Balanç.
+  const isOwed = userBalance >= BUSINESS_RULES.SETTLED_TOLERANCE_MARGIN;
+  const owes = userBalance <= -BUSINESS_RULES.SETTLED_TOLERANCE_MARGIN;
   const isSettled = !isOwed && !owes;
 
   // Components UI

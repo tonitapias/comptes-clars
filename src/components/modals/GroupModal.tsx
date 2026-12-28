@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import QRCode from 'react-qr-code';
-import { Share2, Copy, Check, Crown, Trash2, Link as LinkIcon, Users, Edit2, UserCheck } from 'lucide-react';
+import { Share2, Copy, Check, Crown, Trash2, Link as LinkIcon, Users, Edit2, UserCheck, ChevronDown } from 'lucide-react';
 import Modal from '../Modal';
 import Avatar from '../Avatar'; 
 import { TripUser } from '../../types';
@@ -8,6 +8,10 @@ import { ToastType } from '../Toast';
 import { useTripMeta } from '../../context/TripContext';
 import { TripService } from '../../services/tripService';
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
+import { countPeople, formatHeadcount, getActiveUsers, getHeadcount } from '../../utils/participants';
+import { BUSINESS_RULES } from '../../config/businessRules';
+
+const HEADCOUNT_OPTIONS = Array.from({ length: BUSINESS_RULES.MAX_HEADCOUNT }, (_, i) => i + 1);
 
 interface GroupModalProps {
   isOpen: boolean;
@@ -15,9 +19,10 @@ interface GroupModalProps {
   showToast: (msg: string, type?: ToastType) => void;
   initialTab?: 'members' | 'share';
   removeMember: (targetUserId: string, targetUserName: string) => Promise<boolean>;
+  updateHeadcount: (targetUserId: string, headcount: number) => Promise<boolean>;
 }
 
-export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'members', removeMember }: GroupModalProps) {
+export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'members', removeMember, updateHeadcount }: GroupModalProps) {
   const { tripData, currentUser } = useTripMeta();
   const { trigger } = useHapticFeedback();
 
@@ -27,6 +32,8 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [tempName, setTempName] = useState('');
+  // Valor triat mentre es desa, perquè el selector no torni enrere un instant.
+  const [savingHeadcount, setSavingHeadcount] = useState<{ userId: string; value: number } | null>(null);
 
   // [FIX regles-dels-hooks]: aquest useEffect ha d'anar SEMPRE abans de qualsevol
   // "return" condicional — un return anterior el saltava mentre tripData encara
@@ -96,7 +103,15 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
     }
   };
 
-  const activeUsers = tripData.users.filter(u => !u.isDeleted);
+  const handleHeadcountChange = async (userId: string, value: number) => {
+    trigger('selection');
+    setSavingHeadcount({ userId, value });
+    await updateHeadcount(userId, value);
+    setSavingHeadcount(null);
+  };
+
+  const activeUsers = getActiveUsers(tripData.users);
+  const peopleCount = countPeople(tripData.users);
   const adminId = activeUsers.length > 0 ? activeUsers[0].id : null;
 
   return (
@@ -156,6 +171,7 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
                     <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         {activeUsers.length} Participants actius
+                        {peopleCount > activeUsers.length && ` · ${formatHeadcount(peopleCount)}`}
                     </p>
                 </div>
                 
@@ -165,7 +181,8 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
                         const isMe = currentUser && u.linkedUid === currentUser.uid;
 
                         return (
-                            <div key={u.id} className="group relative flex items-center justify-between bg-white dark:bg-slate-900/50 p-4 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-lg hover:border-slate-200 dark:hover:border-slate-700 hover:-translate-y-0.5" style={{ animationDelay: `${idx * 50}ms` }}>
+                            <div key={u.id} className="group relative bg-white dark:bg-slate-900/50 p-4 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-lg hover:border-slate-200 dark:hover:border-slate-700 hover:-translate-y-0.5" style={{ animationDelay: `${idx * 50}ms` }}>
+                              <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4 min-w-0">
                                     <Avatar name={u.name} photoUrl={u.photoUrl} size="md" className="ring-4 ring-slate-50 dark:ring-slate-800" />
                                     
@@ -178,7 +195,7 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
                                                 </div>
                                             ) : (
                                                 <div className="flex items-center gap-2 min-w-0">
-                                                    <p className={`font-bold text-sm truncate ${isMe ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                                                    <p className={`font-bold text-sm leading-tight line-clamp-2 break-words ${isMe ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-700 dark:text-slate-200'}`}>
                                                         {u.name} {isMe && '(Tu)'}
                                                     </p>
                                                     {u.id === adminId && (
@@ -219,6 +236,22 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
                                         </button>
                                     )}
                                 </div>
+                              </div>
+
+                              <label className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{isMe ? 'Quantes persones sou?' : 'Quantes persones són?'}</span>
+                                  <span className="relative shrink-0">
+                                      <select
+                                          value={savingHeadcount?.userId === u.id ? savingHeadcount.value : getHeadcount(u)}
+                                          onChange={(e) => handleHeadcountChange(u.id, Number(e.target.value))}
+                                          disabled={!!savingHeadcount || !!loadingAction}
+                                          className="h-10 pl-3 pr-8 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none appearance-none cursor-pointer focus:border-indigo-500 disabled:opacity-60"
+                                      >
+                                          {HEADCOUNT_OPTIONS.map(n => <option key={n} value={n}>{formatHeadcount(n)}</option>)}
+                                      </select>
+                                      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                  </span>
+                              </label>
                             </div>
                         );
                     })}

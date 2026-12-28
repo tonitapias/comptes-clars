@@ -10,6 +10,7 @@ export const LITERALS = {
     DELETE_EXPENSE_ERROR: "Error eliminant",
     LEAVE_TRIP_ERROR: "Error al sortir del grup",
     REMOVE_MEMBER_SUCCESS: "Participant eliminat del grup",
+    UPDATE_HEADCOUNT_SUCCESS: "Nombre de persones actualitzat",
     JOIN_TRIP_SUCCESS: "T'has unit al grup!",
     JOIN_TRIP_ERROR: "Error al unir-se",
     DELETE_TRIP_SUCCESS: "Viatge eliminat correctament",
@@ -33,6 +34,7 @@ export const LITERALS = {
     NETWORK: "Sense connexió a Internet. Revisa la teva xarxa.",
     NOT_FOUND: "No s'ha trobat la dada sol·licitada.",
     AUTH_INVALID: "Les credencials no són vàlides.",
+    LATE_WRITE_REJECTED: "Un canvi desat sense connexió no s'ha pogut guardar.",
     UNEXPECTED: "S'ha produït un error inesperat"
   },
   MODALS: {
@@ -65,6 +67,7 @@ export const LITERALS = {
   },
   COMMON: {
     UNKNOWN_USER: "?",
+    OFFLINE_PENDING: "(Desat localment)",
     LOADING_SESSION: "Carregant la teva sessió...", 
   }
 } as const;

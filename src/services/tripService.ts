@@ -2,13 +2,15 @@
 
 import { 
   collection, doc, updateDoc, getDocs, getDoc, setDoc, query, where, arrayUnion,
-  FirestoreDataConverter, QueryDocumentSnapshot, SnapshotOptions, UpdateData, writeBatch 
+  FirestoreDataConverter, QueryDocumentSnapshot, SnapshotOptions, UpdateData, runTransaction, writeBatch 
 } from 'firebase/firestore'; 
 import { User } from 'firebase/auth';
 import { db, auth } from '../config/firebase';
 import { DB_PATHS, TRIP_DOC_PREFIX } from '../config/dbPaths';
 import { Expense, TripData, Settlement, TripUser, LogEntry, Currency, Payment } from '../types';
-import { ExpenseSchema, ExpensePartialSchema } from '../utils/validation';
+import { ExpenseSchema, ExpensePartialSchema, HeadcountSchema } from '../utils/validation';
+import { waitForSync, WriteOutcome } from '../utils/pendingWrites';
+import { formatHeadcount } from '../utils/participants';
 
 const tripConverter: FirestoreDataConverter<TripData> = {
   toFirestore: (trip: TripData) => {
@@ -125,14 +127,14 @@ export const TripService = {
     await setDoc(getTripRef(trip.id), tripWithMembers);
   },
 
-  updateTrip: async (tripId: string, data: Partial<TripData>): Promise<void> => {
+  updateTrip: async (tripId: string, data: Partial<TripData>): Promise<WriteOutcome> => {
     const log = createLogEntry(`ha actualitzat la configuració`, 'settings');
     const batch = writeBatch(db);
     
     batch.update(getTripRef(tripId), data as UpdateData<TripData>);
     batch.set(doc(getLogsCol(tripId), log.id), log);
     
-    await batch.commit();
+    return waitForSync(batch.commit());
   },
 
   updateTripSettledState: async (tripId: string, isSettled: boolean): Promise<void> => {
@@ -149,7 +151,7 @@ export const TripService = {
     await batch.commit();
   },
 
-  addExpense: async (tripId: string, expense: Omit<Expense, 'id'>): Promise<string> => {
+  addExpense: async (tripId: string, expense: Omit<Expense, 'id'>): Promise<WriteOutcome> => {
     ExpenseSchema.parse(expense); 
     
     const newExpenseRef = doc(getExpensesCol(tripId)); 
@@ -161,11 +163,10 @@ export const TripService = {
     batch.update(getTripRef(tripId), { isSettled: false });
     batch.set(doc(getLogsCol(tripId), log.id), log);
     
-    await batch.commit();
-    return newExpenseRef.id;
+    return waitForSync(batch.commit());
   },
 
-  updateExpense: async (tripId: string, expenseId: string, expense: Partial<Expense>): Promise<void> => {
+  updateExpense: async (tripId: string, expenseId: string, expense: Partial<Expense>): Promise<WriteOutcome> => {
     ExpensePartialSchema.parse(expense);
 
     let detail = '';
@@ -180,10 +181,10 @@ export const TripService = {
     batch.update(getTripRef(tripId), { isSettled: false });
     batch.set(doc(getLogsCol(tripId), log.id), log);
 
-    await batch.commit();
+    return waitForSync(batch.commit());
   },
 
-  deleteExpense: async (tripId: string, expenseId: string): Promise<void> => {
+  deleteExpense: async (tripId: string, expenseId: string): Promise<WriteOutcome> => {
     const snap = await getDoc(getExpenseRef(tripId, expenseId));
     let title = 'una despesa';
     let amountDetail = '';
@@ -202,10 +203,10 @@ export const TripService = {
     batch.delete(getExpenseRef(tripId, expenseId));
     batch.set(doc(getLogsCol(tripId), log.id), log);
     
-    await batch.commit();
+    return waitForSync(batch.commit());
   },
 
-  settleDebt: async (tripId: string, settlement: Settlement, method: string): Promise<void> => {
+  settleDebt: async (tripId: string, settlement: Settlement, method: string): Promise<WriteOutcome> => {
     const payment: Payment = {
       id: generateId(),
       from: settlement.from,
@@ -232,10 +233,10 @@ export const TripService = {
     batch.set(doc(getPaymentsCol(tripId), payment.id), payment);
     batch.set(doc(getLogsCol(tripId), log.id), log);
     
-    await batch.commit();
+    return waitForSync(batch.commit());
   },
 
-  deletePayment: async (tripId: string, paymentId: string, currentPayments: Payment[]): Promise<void> => {
+  deletePayment: async (tripId: string, paymentId: string, currentPayments: Payment[]): Promise<WriteOutcome> => {
     const paymentToDelete = currentPayments.find(p => p.id === paymentId);
 
     let amountDetail = '';
@@ -254,7 +255,7 @@ export const TripService = {
 
     batch.set(doc(getLogsCol(tripId), log.id), log);
 
-    await batch.commit();
+    return waitForSync(batch.commit());
   },
 
   joinTripViaLink: async (tripId: string, user: User): Promise<void> => {
@@ -329,6 +330,28 @@ export const TripService = {
     await batch.commit();
   },
 
+  // Transacció i no `getDoc` + `writeBatch`: reescrivim tot l'array `users`, i és
+  // habitual que diversos membres indiquin quants són mentre d'altres s'hi uneixen.
+  // Sense transacció, l'últim a desar esborraria els canvis dels altres.
+  updateTripUserHeadcount: async (tripId: string, userId: string, headcount: number): Promise<void> => {
+    HeadcountSchema.parse(headcount);
+    const tripRef = getTripRef(tripId);
+
+    await runTransaction(db, async (transaction) => {
+      const tripSnap = await transaction.get(tripRef);
+      if (!tripSnap.exists()) throw new Error("ERRORS.TRIP_NOT_FOUND");
+
+      const { users } = tripSnap.data();
+      const target = users.find(u => u.id === userId);
+      if (!target) throw new Error("ERRORS.USER_NOT_FOUND");
+
+      const log = createLogEntry(`ha indicat que ${target.name} compta per ${formatHeadcount(headcount)}`, 'settings');
+
+      transaction.update(tripRef, { users: users.map(u => u.id === userId ? { ...u, headcount } : u) });
+      transaction.set(doc(getLogsCol(tripId), log.id), log);
+    });
+  },
+
   leaveTrip: async (tripId: string, internalUserId: string): Promise<void> => {
     try {
       const tripRef = getTripRef(tripId);
@@ -366,7 +389,9 @@ export const TripService = {
   },
 
   // Expulsa un ALTRE membre del grup (a diferència de `leaveTrip`, que és sempre
-  // sobre l'usuari autenticat que executa l'acció).
+  // sobre l'usuari autenticat que executa l'acció). El marquem com a `isDeleted`
+  // en lloc de treure'l de `users`: les despeses antigues encara el referencien i
+  // sense la seva entrada els balanços deixarien de quadrar.
   removeMember: async (tripId: string, targetUserId: string): Promise<void> => {
     const tripRef = getTripRef(tripId);
     const tripSnap = await getDoc(tripRef);
@@ -377,7 +402,7 @@ export const TripService = {
     if (!target) throw new Error("ERRORS.USER_NOT_FOUND");
 
     const updatedUsers = tripData.users.map(u =>
-      u.id === targetUserId ? { ...u, linkedUid: null, isAuth: false } : u
+      u.id === targetUserId ? { ...u, linkedUid: null, isAuth: false, isDeleted: true } : u
     );
     const updatedMemberUids = target.linkedUid
       ? (tripData.memberUids || []).filter(uid => uid !== target.linkedUid)

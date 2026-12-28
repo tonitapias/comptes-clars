@@ -45,6 +45,7 @@ export interface TripUser {
   linkedUid?: string | null;     
   photoUrl?: string | null;
   isDeleted?: boolean;    
+  headcount?: number; // Persones que representa (parella = 2, família de 5 = 5). Absent = 1
 }
 
 // --- DESPESES ---

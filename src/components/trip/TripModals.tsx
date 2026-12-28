@@ -7,6 +7,7 @@ import { useHapticFeedback } from '../../hooks/useHapticFeedback';
 import { ToastType } from '../Toast';
 import { LITERALS } from '../../constants/literals';
 import { PaymentMethodId } from '../../types';
+import { getSelectableUsers } from '../../utils/participants';
 
 // Carregues asíncrones optimitzades
 const ExpenseModal = React.lazy(() => import('../modals/ExpenseModal'));
@@ -44,12 +45,12 @@ const TripModals = React.memo(function TripModals({ modals, mutations, showToast
   const { 
     confirmAction, closeConfirmAction, closeExpenseModal, 
     settleModalData, setSettleModalData,
-    editingExpense, isExpenseModalOpen, isGroupModalOpen, setGroupModalOpen, groupModalTab,
+    editingExpense, isExpenseModalOpen, expenseModalSession, isGroupModalOpen, setGroupModalOpen, groupModalTab,
     isActivityOpen, setActivityOpen, isSettingsOpen, setSettingsOpen, openConfirmAction
   } = modals;
 
   // [FASE 2 FIX]: Afegim deletePayment a la desestructuració
-  const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, deleteTrip } = mutations;
+  const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, updateHeadcount, deleteTrip } = mutations;
 
   const canChangeCurrency = useMemo(() => expenses?.length === 0, [expenses?.length]);
   
@@ -87,11 +88,11 @@ const TripModals = React.memo(function TripModals({ modals, mutations, showToast
     <>
       <LazyModal isOpen={isExpenseModalOpen}>
         <ExpenseModal 
-          key={editingExpense?.id || 'new'} 
+          key={expenseModalSession} 
           isOpen={isExpenseModalOpen} 
           onClose={closeExpenseModal} 
           initialData={editingExpense} 
-          users={tripData.users} 
+          users={getSelectableUsers(tripData.users, editingExpense)} 
           currency={tripData.currency} 
           tripId={tripData.id} 
           onDelete={(id) => {
@@ -109,7 +110,7 @@ const TripModals = React.memo(function TripModals({ modals, mutations, showToast
       </LazyModal>
 
       <LazyModal isOpen={isGroupModalOpen}>
-        <GroupModal isOpen={isGroupModalOpen} onClose={() => setGroupModalOpen(false)} showToast={showToast} initialTab={groupModalTab} removeMember={removeMember} />
+        <GroupModal isOpen={isGroupModalOpen} onClose={() => setGroupModalOpen(false)} showToast={showToast} initialTab={groupModalTab} removeMember={removeMember} updateHeadcount={updateHeadcount} />
       </LazyModal>
 
       <LazyModal isOpen={isActivityOpen}>

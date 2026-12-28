@@ -1,7 +1,6 @@
 import { 
   Utensils, Car, Home, Beer, Plane, ShoppingBag, 
-  Music, Banknote, HelpCircle, Ticket, Filter,
-  Users, Calculator, PieChart
+  Music, Banknote, HelpCircle, Ticket, Filter
 } from 'lucide-react';
 import { Category, Currency } from '../types';
 
@@ -12,27 +11,6 @@ export const SPLIT_TYPES = {
   EXACT: 'exact',
   SHARES: 'shares',
 } as const;
-
-// --- CONFIGURACIÓ UI ---
-
-export const UI_SPLIT_MODES = [
-  { 
-    id: SPLIT_TYPES.EQUAL, 
-    label: 'Equitatiu', 
-    icon: Users 
-  },
-  { 
-    id: SPLIT_TYPES.EXACT, 
-    label: 'Exacte', 
-    icon: Calculator 
-  },
-  { 
-    id: 'percent', 
-    label: 'Percentatge', 
-    icon: PieChart,
-    mappedType: SPLIT_TYPES.SHARES 
-  },
-] as const;
 
 // --- DADES ESTÀTIQUES ---
 

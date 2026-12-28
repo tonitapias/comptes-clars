@@ -11,4 +11,7 @@ export const BUSINESS_RULES = {
   // Marge màxim (estricte) en cèntims per considerar que un projecte sencer està saldat
   // Un valor < 2 vol dir que permetem desajustos màxims d'1 cèntim (pels arrodoniments al dividir)
   SETTLED_TOLERANCE_MARGIN: 2,
+
+  // Màxim de persones que pot representar un sol participant (parella, família...)
+  MAX_HEADCOUNT: 20,
 } as const;

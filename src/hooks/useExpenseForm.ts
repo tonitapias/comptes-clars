@@ -1,8 +1,12 @@
 // src/hooks/useExpenseForm.ts
 
 import { useState, useMemo } from 'react';
-import { TripUser, Expense, Currency, SplitType } from '../types';
-import { SPLIT_TYPES, CATEGORIES } from '../utils/constants';
+import { TripUser, Expense, Currency } from '../types';
+import { CATEGORIES } from '../utils/constants';
+import {
+  SplitInputsByMode, SplitMode, getInitialSplitInputs, getInitialSplitMode,
+  getPercentStats, parseSplitInput, toSplitType
+} from '../utils/splitForm';
 import { ExpenseSchema } from '../utils/validation';
 import { z } from 'zod';
 import { ToastType } from '../components/Toast';
@@ -15,9 +19,9 @@ interface ExpenseFormState {
   payer: string;
   category: string;
   date: string;
-  splitType: SplitType;
+  splitMode: SplitMode;
   involved: string[];
-  splitDetails: Record<string, string>;
+  splitInputs: SplitInputsByMode;
 }
 
 interface UseExpenseFormProps {
@@ -36,23 +40,18 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
     ? (initialData.amount / 100).toFixed(2) 
     : '';
 
-  const initialDetails: Record<string, string> = {};
-  if (initialData?.splitDetails) {
-    Object.entries(initialData.splitDetails).forEach(([uid, cents]) => {
-      initialDetails[uid] = (cents / 100).toFixed(2);
-    });
-  }
-
-  const [formState, setFormState] = useState<ExpenseFormState>({
+  const [formState, setFormState] = useState<ExpenseFormState>(() => ({
     title: initialData?.title || '',
     amount: initialAmount,
     payer: initialData?.payer || (users[0]?.id || ''),
     category: initialData?.category || CATEGORIES[0].id,
     date: initialData?.date || new Date().toISOString().split('T')[0],
-    splitType: initialData?.splitType || (SPLIT_TYPES.EQUAL as SplitType),
+    splitMode: getInitialSplitMode(initialData, users),
     involved: initialData?.involved || users.map(u => u.id),
-    splitDetails: initialDetails
-  });
+    splitInputs: getInitialSplitInputs(initialData, users)
+  }));
+
+  const { splitMode, splitInputs } = formState;
 
   // --- SETTERS ---
   const setters = {
@@ -61,7 +60,7 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
     setPayer: (v: string) => setFormState(s => ({ ...s, payer: v })),
     setCategory: (v: string) => setFormState(s => ({ ...s, category: v })),
     setDate: (v: string) => setFormState(s => ({ ...s, date: v })),
-    setSplitType: (v: SplitType) => setFormState(s => ({ ...s, splitType: v })),
+    setSplitMode: (v: SplitMode) => setFormState(s => ({ ...s, splitMode: v })),
   };
 
   // --- LOGIC ---
@@ -76,13 +75,16 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
     },
     
     handleDetailChange: (uid: string, value: string) => {
-      setFormState(prev => ({
-        ...prev,
-        splitDetails: {
-          ...prev.splitDetails,
-          [uid]: value
-        }
-      }));
+      setFormState(prev => {
+        if (prev.splitMode === 'equal') return prev;
+        return {
+          ...prev,
+          splitInputs: {
+            ...prev.splitInputs,
+            [prev.splitMode]: { ...prev.splitInputs[prev.splitMode], [uid]: value }
+          }
+        };
+      });
     },
 
     handleSubmit: async (e: React.FormEvent) => {
@@ -94,23 +96,22 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
       setIsSubmitting(true);
 
       try {
-        const isEqualSplit = formState.splitType === (SPLIT_TYPES.EQUAL as SplitType);
-
         // En mode Exacte/Per parts, qui deu diners de veritat el determinen les
         // entrades positives de splitDetails, no el selector d'"involucrats"
         // (que es desactiva fora del mode Igual). Sincronitzem els dos abans de
         // desar perquè `involved` no es quedi apuntant a gent sense cap participació.
-        const positiveDetails = isEqualSplit
-          ? formState.splitDetails
+        const positiveDetails = splitMode === 'equal'
+          ? undefined
           : Object.fromEntries(
-              Object.entries(formState.splitDetails).filter(([, v]) => parseFloat((v || '0').replace(',', '.')) > 0)
+              Object.entries(splitInputs[splitMode]).filter(([, v]) => parseSplitInput(v) > 0)
             );
 
         const rawData = {
           ...formState,
           id: initialData?.id,
-          involved: isEqualSplit ? formState.involved : Object.keys(positiveDetails),
-          splitDetails: isEqualSplit ? undefined : positiveDetails
+          splitType: toSplitType(splitMode),
+          involved: positiveDetails ? Object.keys(positiveDetails) : formState.involved,
+          splitDetails: positiveDetails
         };
 
         const validatedData = ExpenseSchema.parse(rawData);
@@ -137,7 +138,7 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
 
   // --- COMPUTED: EXACT SPLIT STATS ---
   const exactSplitStats = useMemo(() => {
-    if (formState.splitType !== (SPLIT_TYPES.EXACT as SplitType)) return null;
+    if (splitMode !== 'exact') return null;
 
     const parseQuick = (val: string) => {
       const clean = val.replace(/,/g, '.');
@@ -146,7 +147,7 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
     };
 
     const totalCents = parseQuick(formState.amount);
-    const allocatedCents = Object.values(formState.splitDetails)
+    const allocatedCents = Object.values(splitInputs.exact)
       .reduce((acc, val) => acc + parseQuick(val), 0);
     
     const remainderCents = totalCents - allocatedCents;
@@ -158,7 +159,16 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
       isFullyAllocated: remainderCents === 0,
       isOverAllocated: remainderCents < 0
     };
-  }, [formState.amount, formState.splitDetails, formState.splitType]);
+  }, [formState.amount, splitInputs.exact, splitMode]);
 
-  return { formState, setters, logic, isSubmitting, exactSplitStats };
+  // --- COMPUTED: PERCENT SPLIT STATS ---
+  const percentSplitStats = useMemo(
+    () => (splitMode === 'percent' ? getPercentStats(splitInputs.percent) : null),
+    [splitInputs.percent, splitMode]
+  );
+
+  // Valors del mode actiu (en mode equitatiu no n'hi ha).
+  const activeInputs = splitMode === 'equal' ? {} : splitInputs[splitMode];
+
+  return { formState, activeInputs, setters, logic, isSubmitting, exactSplitStats, percentSplitStats };
 }

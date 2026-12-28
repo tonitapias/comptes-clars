@@ -2,12 +2,15 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   User as UserIcon, Check, Trash2, X, 
   PieChart, Percent, Calendar, ChevronDown, 
-  Plus, Minus, Tag, Calculator, Wallet
+  Plus, Minus, Tag, Wallet
 } from 'lucide-react';
 import Modal from '../Modal';
 import Button from '../Button';
-import { CATEGORIES, UI_SPLIT_MODES, SPLIT_TYPES } from '../../utils/constants';
-import { TripUser, Currency, Expense, toCents, SplitType } from '../../types';
+import { CATEGORIES } from '../../utils/constants';
+import { TripUser, Currency, Expense, toCents } from '../../types';
+import { SplitMode, parseSplitInput } from '../../utils/splitForm';
+import { formatHeadcount, getHeadcount } from '../../utils/participants';
+import { LITERALS } from '../../constants/literals';
 import { ToastType } from '../Toast';
 import { useExpenseForm } from '../../hooks/useExpenseForm';
 import { useTripDispatch } from '../../context/TripContext'; // <-- CANVI
@@ -27,14 +30,12 @@ const COLOR_MAP: Record<string, { bg: string, text: string, border: string, ring
   slate:   { bg: 'bg-slate-50 dark:bg-slate-800',     text: 'text-slate-700 dark:text-slate-400',    border: 'border-slate-200 dark:border-slate-700',    ring: 'ring-slate-500', indicator: 'bg-slate-500', glow: 'bg-slate-400/30' },
 };
 
-interface ExtendedSplitMode { id: string; label: string; icon: React.ElementType; mappedType?: SplitType; }
-const EXTENDED_MODES: ExtendedSplitMode[] = [
-  ...UI_SPLIT_MODES.filter(m => m.id !== 'percent').map(m => ({ ...m, icon: m.id === 'equal' ? Check : Calculator })),
-  { id: 'shares', label: 'Parts', icon: PieChart, mappedType: SPLIT_TYPES.SHARES },
-  { id: 'percent', label: '%', icon: Percent, mappedType: SPLIT_TYPES.SHARES }
+const SPLIT_MODES: { id: SplitMode; label: string; icon: React.ElementType }[] = [
+  { id: 'equal', label: 'Equitatiu', icon: UserIcon },
+  { id: 'exact', label: 'Exacte', icon: Tag },
+  { id: 'shares', label: 'Parts', icon: PieChart },
+  { id: 'percent', label: '%', icon: Percent }
 ];
-const MODE_ICONS: Record<string, React.ElementType> = { equal: UserIcon, exact: Tag, shares: PieChart, percent: Percent };
-const VISUAL_MODE_ORDER = ['equal', 'exact', 'shares', 'percent'];
 
 const getAmountFontSize = (value: string) => {
   const len = value.length;
@@ -43,18 +44,17 @@ const getAmountFontSize = (value: string) => {
   return 'text-6xl'; 
 };
 
-const SplitModeSelector: React.FC<{ currentMode: string; onModeChange: (modeId: string, mappedType?: SplitType) => void; colorClass: string; }> = ({ currentMode, onModeChange, colorClass }) => {
+const SplitModeSelector: React.FC<{ currentMode: SplitMode; onModeChange: (mode: SplitMode) => void; colorClass: string; }> = ({ currentMode, onModeChange, colorClass }) => {
   const { trigger } = useHapticFeedback();
-  const orderedModes = useMemo(() => VISUAL_MODE_ORDER.map(id => { const mode = EXTENDED_MODES.find(m => m.id === id); return mode ? { ...mode, icon: MODE_ICONS[id] || mode.icon } : null; }).filter((m): m is ExtendedSplitMode => !!m), []);
 
   return (
     <div className="bg-slate-100 dark:bg-black/40 p-1 rounded-2xl mb-6 flex relative overflow-hidden">
-      {orderedModes.map((mode) => {
+      {SPLIT_MODES.map((mode) => {
         const isActive = currentMode === mode.id;
         const Icon = mode.icon; 
         return (
           <button
-            key={mode.id} type="button" onClick={() => { trigger('light'); onModeChange(mode.id, mode.mappedType); }}
+            key={mode.id} type="button" onClick={() => { trigger('light'); onModeChange(mode.id); }}
             className={`relative flex-1 py-3 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-2 transition-all duration-300 ${isActive ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm scale-100 opacity-100' : 'text-slate-500 hover:bg-slate-200/50 dark:hover:bg-white/5 opacity-70'}`}
           >
             <div className={`p-1.5 rounded-full transition-colors duration-300 ${isActive ? `${colorClass} bg-opacity-10 dark:bg-opacity-20` : 'bg-transparent'}`}>
@@ -77,7 +77,7 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
   const { trigger } = useHapticFeedback();
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { formState, setters, logic, isSubmitting, exactSplitStats } = useExpenseForm({
+  const { formState, activeInputs, setters, logic, isSubmitting, exactSplitStats, percentSplitStats } = useExpenseForm({
     initialData: initialData || null, 
     users, 
     currency,
@@ -85,13 +85,22 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
     onSubmit: async (data) => {
       try {
         const expensePayload = data as unknown as Omit<Expense, 'id'>;
-        if (initialData && initialData.id) {
-          await actions.updateExpense(String(initialData.id), expensePayload);
-          trigger('success'); showToast('Canvis guardats', 'success');
-        } else {
-          await actions.addExpense(expensePayload);
-          trigger('success'); showToast('Despesa creada', 'success');
+        const isEditing = Boolean(initialData?.id);
+        const res = isEditing
+          ? await actions.updateExpense(String(initialData?.id), expensePayload)
+          : await actions.addExpense(expensePayload);
+
+        // Les accions no llancen mai: retornen { success, error }. Si ha fallat,
+        // deixem el formulari obert perquè no es perdi el que s'ha escrit.
+        if (!res.success) {
+          trigger('medium'); showToast(res.error || 'Error al guardar', 'error');
+          return;
         }
+
+        const successMsg = isEditing ? 'Canvis guardats' : 'Despesa creada';
+        const isPending = res.data === 'pending';
+        trigger('success');
+        showToast(isPending ? `${successMsg} ${LITERALS.COMMON.OFFLINE_PENDING}` : successMsg, isPending ? 'warning' : 'success');
         onClose();
       } catch (error) {
         console.error(error); trigger('medium'); showToast('Error al guardar', 'error');
@@ -99,12 +108,8 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
     }
   });
 
-  const [uiMode, setUiMode] = useState<string>(formState.splitType);
-
-  useEffect(() => {
-    if (formState.splitType === SPLIT_TYPES.SHARES && uiMode !== 'percent' && uiMode !== 'shares') { setUiMode('shares'); }
-    else if (formState.splitType !== SPLIT_TYPES.SHARES) { setUiMode(formState.splitType); }
-  }, [formState.splitType, uiMode]);
+  const isEqualMode = formState.splitMode === 'equal';
+  const isPercentMode = formState.splitMode === 'percent';
 
   useEffect(() => { if (!isOpen) setIsDeleting(false); }, [isOpen]);
 
@@ -113,7 +118,19 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
     if (/^\d*([.,]\d{0,2})?$/.test(val)) setters.setAmount(val);
   };
 
-  const remainingFormatted = exactSplitStats ? formatMoney(toCents(Math.abs(exactSplitStats.remainderCents)), currency) : '';
+  // Avís del que falta o sobra per repartir (import en mode Exacte, punts en mode %)
+  const splitWarning = (() => {
+    if (exactSplitStats && !exactSplitStats.isFullyAllocated) {
+      return { isOver: exactSplitStats.isOverAllocated, amount: formatMoney(toCents(Math.abs(exactSplitStats.remainderCents)), currency) };
+    }
+    if (percentSplitStats && !percentSplitStats.isComplete) {
+      return { isOver: percentSplitStats.isOver, amount: `${Math.abs(percentSplitStats.remainder).toLocaleString('ca-ES')} %` };
+    }
+    return null;
+  })();
+
+  const isSplitInvalid = Boolean(exactSplitStats?.isOverAllocated || (percentSplitStats && !percentSplitStats.isComplete));
+
   const labelStyle = "text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-3 block pl-1";
 
   const activeCategoryColor = useMemo(() => {
@@ -179,43 +196,46 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
             <div>
                 <div className="flex items-center justify-between mb-2 pr-1">
                     <label className={labelStyle + " !mb-0"}>Repartiment</label>
-                    {formState.splitType === SPLIT_TYPES.EXACT && exactSplitStats && !exactSplitStats.isFullyAllocated && (
-                        <div className={`text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5 animate-pulse ${exactSplitStats.isOverAllocated ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
-                            <span>{exactSplitStats.isOverAllocated ? 'Sobren' : 'Falten'}</span>
-                            <span className="tabular-nums font-black">{remainingFormatted}</span>
+                    {splitWarning && (
+                        <div className={`text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5 animate-pulse ${splitWarning.isOver ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
+                            <span>{splitWarning.isOver ? 'Sobren' : 'Falten'}</span>
+                            <span className="tabular-nums font-black">{splitWarning.amount}</span>
                         </div>
                     )}
                 </div>
 
-                <SplitModeSelector currentMode={uiMode} onModeChange={(id, map) => { setUiMode(id); setters.setSplitType(map || (id as SplitType)); }} colorClass={activeCategoryColor.text} />
+                <SplitModeSelector currentMode={formState.splitMode} onModeChange={setters.setSplitMode} colorClass={activeCategoryColor.text} />
 
                 <div className="space-y-2">
                     {users.map(u => {
                             const isIncluded = formState.involved.includes(u.id);
-                            const isEqualMode = formState.splitType === SPLIT_TYPES.EQUAL;
+                            const headcount = getHeadcount(u);
                             return (
                             <div key={u.id} className={`flex items-center justify-between gap-3 p-3 rounded-2xl transition-all duration-300 border ${isEqualMode && isIncluded ? 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 shadow-sm' : 'bg-transparent border-transparent'}`}>
-                                <button type="button" onClick={() => { if(isEqualMode) { trigger('light'); logic.toggleInvolved(u.id); } }} disabled={!isEqualMode} className={`flex items-center gap-3 flex-1 text-left transition-all ${isEqualMode ? 'cursor-pointer active:scale-98' : 'cursor-default'} ${!isIncluded && isEqualMode ? 'opacity-40 grayscale' : 'opacity-100'}`}>
+                                <button type="button" onClick={() => { if(isEqualMode) { trigger('light'); logic.toggleInvolved(u.id); } }} disabled={!isEqualMode} className={`flex items-center gap-3 flex-1 min-w-0 text-left transition-all ${isEqualMode ? 'cursor-pointer active:scale-98' : 'cursor-default'} ${!isIncluded && isEqualMode ? 'opacity-40 grayscale' : 'opacity-100'}`}>
                                 <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all flex-shrink-0 border-[2px] shadow-sm ${isEqualMode ? (isIncluded ? `${activeCategoryColor.bg} ${activeCategoryColor.border} ${activeCategoryColor.text}` : 'bg-transparent border-slate-200 dark:border-slate-700 text-transparent') : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs'}`}>
                                     {isEqualMode ? <Check size={16} strokeWidth={4} /> : u.name.charAt(0)}
                                 </div>
-                                <span className="font-bold text-sm text-slate-700 dark:text-slate-200 truncate">{u.name}</span>
+                                <span className="min-w-0 flex flex-col">
+                                    <span className="font-bold text-sm leading-tight text-slate-700 dark:text-slate-200 line-clamp-2 break-words">{u.name}</span>
+                                    {headcount > 1 && <span className="text-[10px] font-bold text-slate-400">{formatHeadcount(headcount)}</span>}
+                                </span>
                                 </button>
                                 
                                 {!isEqualMode && (
-                                <div className="animate-fade-in pl-2">
-                                    {formState.splitType === SPLIT_TYPES.EXACT ? (
+                                <div className="animate-fade-in shrink-0">
+                                    {formState.splitMode === 'exact' ? (
                                         <div className="relative group">
-                                            <input type="text" inputMode="decimal" placeholder="0" value={formState.splitDetails[u.id] ?? ''} onChange={(e) => logic.handleDetailChange(u.id, e.target.value)} className={`w-28 h-10 px-3 text-right bg-slate-50 dark:bg-black/40 border rounded-xl font-bold text-sm outline-none tabular-nums transition-all focus:w-32 focus:bg-white dark:focus:bg-slate-800 focus:shadow-md ${(exactSplitStats?.isOverAllocated && parseFloat(formState.splitDetails[u.id] || '0') > 0) ? 'border-rose-300 text-rose-600 focus:border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-slate-300 text-slate-700 dark:text-white'}`} />
+                                            <input type="text" inputMode="decimal" placeholder="0" value={activeInputs[u.id] ?? ''} onChange={(e) => logic.handleDetailChange(u.id, e.target.value)} className={`w-28 h-10 px-3 text-right bg-slate-50 dark:bg-black/40 border rounded-xl font-bold text-sm outline-none tabular-nums transition-all focus:w-32 focus:bg-white dark:focus:bg-slate-800 focus:shadow-md ${(exactSplitStats?.isOverAllocated && parseSplitInput(activeInputs[u.id]) > 0) ? 'border-rose-300 text-rose-600 focus:border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-slate-300 text-slate-700 dark:text-white'}`} />
                                         </div>
                                     ) : (
                                         <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden h-10 shadow-sm">
-                                            <button type="button" onClick={() => { trigger('selection'); const current = parseFloat(formState.splitDetails[u.id] || '0'); logic.handleDetailChange(u.id, Math.max(0, current - 1).toString()); }} className="w-10 h-full flex items-center justify-center text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-rose-500 active:bg-slate-100 transition-colors"><Minus size={14} strokeWidth={3} /></button>
+                                            <button type="button" onClick={() => { trigger('selection'); const current = parseSplitInput(activeInputs[u.id]); logic.handleDetailChange(u.id, Math.max(0, current - 1).toString()); }} className="w-10 h-full flex items-center justify-center text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-rose-500 active:bg-slate-100 transition-colors"><Minus size={14} strokeWidth={3} /></button>
                                             <div className="w-14 h-full flex items-center justify-center border-x border-slate-100 dark:border-slate-800 relative bg-slate-50/50 dark:bg-white/5">
-                                                <input type="number" inputMode="decimal" min="0" step={uiMode === 'percent' ? "0.1" : "1"} value={formState.splitDetails[u.id] ?? ''} onChange={(e) => logic.handleDetailChange(u.id, e.target.value)} className="w-full h-full text-center bg-transparent outline-none font-black text-sm text-slate-800 dark:text-white p-0" />
-                                                {uiMode === 'percent' && <span className="absolute right-1 text-[9px] font-bold text-slate-400 top-1">%</span>}
+                                                <input type="number" inputMode="decimal" min="0" step="any" value={activeInputs[u.id] ?? ''} onChange={(e) => logic.handleDetailChange(u.id, e.target.value)} className="w-full h-full text-center bg-transparent outline-none font-black text-sm text-slate-800 dark:text-white p-0" />
+                                                {isPercentMode && <span className="absolute right-1 text-[9px] font-bold text-slate-400 top-1">%</span>}
                                             </div>
-                                            <button type="button" onClick={() => { trigger('selection'); const current = parseFloat(formState.splitDetails[u.id] || '0'); logic.handleDetailChange(u.id, (current + 1).toString()); }} className="w-10 h-full flex items-center justify-center text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-emerald-500 active:bg-slate-100 transition-colors"><Plus size={14} strokeWidth={3} /></button>
+                                            <button type="button" onClick={() => { trigger('selection'); const current = parseSplitInput(activeInputs[u.id]); logic.handleDetailChange(u.id, (current + 1).toString()); }} className="w-10 h-full flex items-center justify-center text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-emerald-500 active:bg-slate-100 transition-colors"><Plus size={14} strokeWidth={3} /></button>
                                         </div>
                                     )}
                                 </div>
@@ -241,7 +261,7 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
                     </div>
                 )}
                 
-                <Button type="submit" fullWidth className="h-14 text-base font-black shadow-xl shadow-primary/30 rounded-2xl tracking-wide transform transition-all active:scale-98" loading={isSubmitting} haptic="success" disabled={formState.splitType === SPLIT_TYPES.EXACT && exactSplitStats?.isOverAllocated}>
+                <Button type="submit" fullWidth className="h-14 text-base font-black shadow-xl shadow-primary/30 rounded-2xl tracking-wide transform transition-all active:scale-98" loading={isSubmitting} haptic="success" disabled={isSplitInvalid}>
                     {initialData ? 'Guardar' : 'Crear Despesa'}
                 </Button>
             </div>

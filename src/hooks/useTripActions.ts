@@ -57,7 +57,7 @@ export function useTripActions(tripId: string | undefined) {
             updateData.currency = currency;
         }
         
-        await TripService.updateTrip(tripId!, updateData);
+        return TripService.updateTrip(tripId!, updateData);
       }),
 
     deleteTrip: () => 
@@ -85,6 +85,9 @@ export function useTripActions(tripId: string | undefined) {
     // l'acció). El component crida `canUserLeaveTrip` abans de trucar això
     // perquè el missatge de "encara et deu diners" surti sense arribar a Firestore.
     removeMember: (targetUserId: string) =>
-      execute(() => TripService.removeMember(tripId!, targetUserId))
+      execute(() => TripService.removeMember(tripId!, targetUserId)),
+
+    updateHeadcount: (targetUserId: string, headcount: number) =>
+      execute(() => TripService.updateTripUserHeadcount(tripId!, targetUserId, headcount))
   };
 }
