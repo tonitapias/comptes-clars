@@ -1,7 +1,7 @@
 // src/pages/TripPage.tsx
 import { useEffect, useMemo, useRef } from 'react'; 
 import { useParams } from 'react-router-dom';
-import { Plus, Loader2, AlertTriangle, UserPlus, Wallet, Receipt, CheckCircle2 } from 'lucide-react'; 
+import { Plus, Loader2, AlertTriangle, Wallet, Receipt, CheckCircle2 } from 'lucide-react'; 
 import { User } from 'firebase/auth';
 
 import Button from '../components/Button';
@@ -11,6 +11,7 @@ import ExpensesList from '../components/trip/ExpensesList';
 import BalancesView from '../components/trip/BalancesView';
 import SettlementsView from '../components/trip/SettlementsView';
 import TripModals from '../components/trip/TripModals'; 
+import JoinTripScreen from '../components/trip/JoinTripScreen';
 import MissingParticipantsNotice from '../components/trip/MissingParticipantsNotice';
 
 import { TripProvider, useTripMeta, useTripExpenses } from '../context/TripContext'; 
@@ -38,7 +39,7 @@ export default function TripPageWrapper({ user }: TripPageProps) {
 }
 
 function TripView() {
-  const { tripData, loading, error, currentUser, isMember, isOffline } = useTripMeta();
+  const { tripData, loading, error, currentUser, isMember, needsToJoin, isOffline } = useTripMeta();
   const { expenses } = useTripExpenses(); 
 
   const modals = useTripModals();
@@ -159,6 +160,15 @@ function TripView() {
     );
   }
 
+  if (needsToJoin && currentUser) {
+    return (
+      <>
+        {toast && <Toast message={toast.msg} type={toast.type} duration={toast.duration} onClose={clearToast} />}
+        <JoinTripScreen tripData={tripData} user={currentUser} showToast={showToast} onReturnHome={handleReturnHome} />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 transition-colors duration-500">
       {toast && <Toast message={toast.msg} type={toast.type} duration={toast.duration} onClose={clearToast} />}
@@ -169,20 +179,6 @@ function TripView() {
         onOpenSettings={handleOpenSettings} onOpenGroup={handleOpenMembers} onExportPDF={handleExportPDF}
         onOpenShare={handleOpenShare} onOpenActivity={handleOpenActivity}
       />
-
-      {!isMember && currentUser && (
-          <div className="mx-4 mt-2 mb-4 p-4 rounded-2xl bg-indigo-600 dark:bg-indigo-900 text-white shadow-lg relative z-20 animate-fade-in-up">
-              <div className="flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
-                  <div>
-                    <p className="font-bold text-sm">Mode Convidat</p>
-                    <p className="text-xs opacity-80">Uneix-te per sincronitzar les teves dades.</p>
-                  </div>
-                  <button onClick={mutations.joinTrip} className="bg-white text-indigo-700 px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wide shadow-sm hover:bg-indigo-50 active:scale-95 transition-all w-full md:w-auto flex items-center justify-center gap-2">
-                    <UserPlus size={14} strokeWidth={3}/> Unir-me
-                  </button>
-              </div>
-          </div>
-      )}
 
       <main className="max-w-3xl mx-auto px-4 pb-32 relative z-10">
         <div className="flex p-1.5 bg-white dark:bg-slate-900 rounded-2xl mb-6 shadow-sm border border-slate-100 dark:border-slate-800" role="tablist">

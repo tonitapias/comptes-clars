@@ -65,8 +65,14 @@ export function useTripActions(tripId: string | undefined) {
          await TripService.deleteTrip(tripId!);
       }),
 
-    joinTrip: (user: User) =>
-      execute(() => TripService.joinTripViaLink(tripId!, user)),
+    addGuest: (name: string, headcount: number) =>
+      execute(() => TripService.addGuest(tripId!, name, headcount)),
+
+    claimGuestProfile: (guestId: string, user: User) =>
+      execute(() => TripService.claimGuestProfile(tripId!, guestId, user)),
+
+    unlinkAccount: (userId: string) =>
+      execute(() => TripService.unlinkAccount(tripId!, userId)),
 
     // Sortida voluntària de l'usuari autenticat que executa l'acció.
     leaveTrip: (userId: string, currentBalanceCents: number) => {

@@ -23,11 +23,13 @@ service cloud.firestore {
       // o injectar entrades arbitràries a `users`, sempre que el seu propi uid
       // també hi fos. Ara es valida que memberUids només creix amb EXACTAMENT
       // el propi uid (res s'elimina ni s'afegeix d'altri), i que `users` o bé
-      // no canvia (reincorporació per email: joinTripViaLink ja tenia una
+      // no canvia (reincorporació per email: joinTrip ja tenia una
       // entrada placeholder amb el mateix email/linkedUid) o bé creix amb
       // EXACTAMENT una entrada nova enllaçada al propi uid, sense tocar cap
-      // entrada existent — coincidint amb els dos únics camins reals de
-      // joinTripViaLink a tripService.ts.
+      // entrada existent.
+      //
+      // Tercer camí: ocupar la fitxa d'un convidat sense compte (vegeu
+      // `claimsGuestProfile`). Són els tres camins reals de `joinTrip` a tripService.ts.
       function isSelfJoin() {
         let oldData = resource.data;
         let newData = request.resource.data;
@@ -48,12 +50,28 @@ service cloud.firestore {
           newData.users.hasAll(oldData.users) &&
           addedUsers.size() == 1 &&
           addedUsers[0].linkedUid == uid
-        );
+        ) || claimsGuestProfile(oldData.users, newData.users, uid);
 
         return isAuthenticated()
           && newData.diff(oldData).affectedKeys().hasOnly(['users', 'memberUids'])
           && memberUidsOk
           && usersOk;
+      }
+
+      // Un convidat és una fitxa afegida a mà, sense compte. Qui s'uneix se la pot
+      // quedar (així no surt duplicat), però només pot canviar EXACTAMENT una fitxa,
+      // que ha d'estar lliure i activa, i només per enllaçar-hi el seu propi compte:
+      // ni el nom, ni les persones que representa, ni la fitxa de ningú més.
+      function claimsGuestProfile(oldUsers, newUsers, uid) {
+        let before = oldUsers.removeAll(newUsers);
+        let after = newUsers.removeAll(oldUsers);
+        return newUsers.size() == oldUsers.size()
+          && before.size() == 1
+          && after.size() == 1
+          && before[0].get('linkedUid', null) == null
+          && before[0].get('isDeleted', false) == false
+          && after[0].linkedUid == uid
+          && after[0].diff(before[0]).affectedKeys().hasOnly(['linkedUid', 'isAuth', 'photoUrl']);
       }
 
       // Propietari: `ownerId` si existeix; pels viatges anteriors a aquest camp,
@@ -67,7 +85,7 @@ service cloud.firestore {
 
       // REGLES DEL DOCUMENT PRINCIPAL
       allow create: if isAuthenticated();
-      // `get` (per ID) es manté obert a qualsevol autenticat: joinTripViaLink necessita
+      // `get` (per ID) es manté obert a qualsevol autenticat: joinTrip necessita
       // llegir `users` d'un viatge abans de ser-ne membre (per detectar reincorporacions
       // per email) i el codi/enllaç d'invitació ja fa de "capability" — cal conèixer
       // l'ID concret per fer-hi un `get`.

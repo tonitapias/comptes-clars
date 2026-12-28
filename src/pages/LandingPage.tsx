@@ -18,6 +18,8 @@ import { useToast } from '../components/Toast';
 // COMPONENTS
 import TripCard from '../components/landing/TripCard';
 import AuthForm from '../components/auth/AuthForm';
+import JoinIdentityModal from '../components/modals/JoinIdentityModal';
+import { useJoinTrip } from '../hooks/useJoinTrip';
 
 // UTILITATS PER AL CÀLCUL DEL BALANÇ (MANTENIR RISC ZERO)
 import { calculateBalances, canUserLeaveTrip } from '../services/billingService';
@@ -56,7 +58,16 @@ export default function LandingPage({ user }: LandingPageProps) {
   const [creatorName, setCreatorName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [greeting, setGreeting] = useState('Hola');
-  const [isJoining, setIsJoining] = useState(false);
+
+  const { join, cancelJoin, isJoining, pendingChoice } = useJoinTrip({
+    user,
+    onJoined: (tripId) => {
+      setSearchParams({});
+      showToast("T'has unit al projecte correctament!", "success");
+      navigate(`/trip/${tripId}`);
+    },
+    onError: (message) => showToast(message, "error")
+  });
 
   // Lògica de salutació
   useEffect(() => {
@@ -100,27 +111,14 @@ export default function LandingPage({ user }: LandingPageProps) {
 
   // Unió automàtica via link
   useEffect(() => {
-    const handleAutoJoin = async () => {
-      if (user && inviteCode) {
-        setIsJoining(true);
-        setIsAuthModalOpen(false);
-        try {
-          await TripService.joinTripViaLink(inviteCode, user);
-          setSearchParams({});
-          showToast("T'has unit al projecte correctament!", "success");
-          navigate(`/trip/${inviteCode}`);
-        } catch (error) {
-          console.error("Error en auto-join:", error);
-          showToast("L'enllaç d'invitació no és vàlid o ha caducat", "error");
-        } finally {
-          setIsJoining(false);
-        }
-      } else if (!user && inviteCode) {
-          setIsAuthModalOpen(true);
-      }
-    };
-    handleAutoJoin();
-  }, [user, inviteCode, navigate, setSearchParams, showToast]);
+    if (!inviteCode) return;
+    if (user) {
+      setIsAuthModalOpen(false);
+      join(inviteCode);
+    } else {
+      setIsAuthModalOpen(true);
+    }
+  }, [user, inviteCode, join]);
 
   // Aquest formulari només es renderitza per a un usuari NO autenticat (vegeu més avall):
   // desar la intenció d'unir-se i obrir l'accés és l'única cosa que pot fer aquí.
@@ -136,14 +134,7 @@ export default function LandingPage({ user }: LandingPageProps) {
     if (!inputValue.trim()) return;
 
     if (actionState === 'joining' && user) {
-        setIsSubmitting(true);
-        try {
-            await TripService.joinTripViaLink(inputValue.trim(), user);
-            showToast("T'has unit al grup!", "success");
-            navigate(`/trip/${inputValue.trim()}`);
-        } catch {
-            showToast("Codi de projecte invàlid o no trobat", "error");
-        } finally { setIsSubmitting(false); }
+        await join(inputValue.trim());
     } else if (actionState === 'creating' && user) {
         setIsSubmitting(true);
         try {
@@ -403,6 +394,15 @@ export default function LandingPage({ user }: LandingPageProps) {
       <Modal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} title="Accés">
         <AuthForm onClose={() => setIsAuthModalOpen(false)} />
       </Modal>
+
+      {pendingChoice && (
+        <JoinIdentityModal
+          tripName={pendingChoice.tripName}
+          guests={pendingChoice.guests}
+          onClose={() => { cancelJoin(); setSearchParams({}); }}
+          onChoose={(guestId) => join(pendingChoice.tripId, { guestId })}
+        />
+      )}
 
       <Modal
         isOpen={confirmModal.isOpen}

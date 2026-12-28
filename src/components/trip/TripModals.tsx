@@ -54,7 +54,7 @@ const TripModals = React.memo(function TripModals({ modals, mutations, missingPa
   } = modals;
 
   // [FASE 2 FIX]: Afegim deletePayment a la desestructuració
-  const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, deleteTrip } = mutations;
+  const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, addGuest, claimGuestProfile, unlinkAccount, deleteTrip } = mutations;
 
   const canChangeCurrency = useMemo(() => expenses?.length === 0, [expenses?.length]);
   
@@ -114,7 +114,7 @@ const TripModals = React.memo(function TripModals({ modals, mutations, missingPa
       </LazyModal>
 
       <LazyModal isOpen={isGroupModalOpen}>
-        <GroupModal isOpen={isGroupModalOpen} onClose={() => setGroupModalOpen(false)} showToast={showToast} initialTab={groupModalTab} removeMember={removeMember} updateHeadcount={updateHeadcount} />
+        <GroupModal isOpen={isGroupModalOpen} onClose={() => setGroupModalOpen(false)} showToast={showToast} initialTab={groupModalTab} removeMember={removeMember} updateHeadcount={updateHeadcount} addGuest={addGuest} claimGuestProfile={claimGuestProfile} unlinkAccount={unlinkAccount} />
       </LazyModal>
 
       <LazyModal isOpen={isActivityOpen}>

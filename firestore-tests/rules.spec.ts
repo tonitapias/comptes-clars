@@ -24,6 +24,7 @@ import {
   query,
   where,
   arrayUnion,
+  writeBatch,
 } from 'firebase/firestore';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 
@@ -115,7 +116,7 @@ describe('firestore.rules — document del viatge', () => {
 
   it('PERMET la reincorporació per email: memberUids creix però `users` no canvia', async () => {
     // Placeholder ja existent per email (linkedUid coincideix amb qui es
-    // reincorpora), tal com fa joinTripViaLink quan `alreadyExists` és cert.
+    // reincorpora), tal com fa joinTrip quan `alreadyExists` és cert.
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), tripPath('trip_reentry')), {
         ownerId: 'alice',
@@ -158,6 +159,83 @@ describe('firestore.rules — document del viatge', () => {
       ],
       memberUids: arrayUnion('mallory'),
     }));
+  });
+
+  describe('ocupar la fitxa d\'un convidat', () => {
+    const alice = { id: 'u-alice', name: 'Alice', linkedUid: 'alice' };
+    const pere = { id: 'u-pere', name: 'Pere', linkedUid: null, isAuth: false, isDeleted: false, headcount: 2 };
+    const anna = { id: 'u-anna', name: 'Anna' }; // convidada antiga: sense el camp linkedUid
+    const expulsat = { id: 'u-ex', name: 'Ex', linkedUid: null, isDeleted: true };
+    const path = tripPath('trip_guests');
+
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), path), {
+          name: 'Cap d\'any', ownerId: 'alice', memberUids: ['alice'], users: [alice, pere, anna, expulsat], isDeleted: false,
+        });
+      });
+    });
+
+    const claimAs = (uid: string, users: object[], memberUid = uid) =>
+      updateDoc(doc(asUser(uid), path), { users, memberUids: arrayUnion(memberUid) });
+    const linked = (guest: object, uid: string) => ({ ...guest, linkedUid: uid, isAuth: true, photoUrl: null });
+
+    it('PERMET quedar-se una fitxa lliure amb el compte propi, i registrar-ho a l\'activitat', async () => {
+      const db = asUser('mallory');
+      const batch = writeBatch(db);
+      batch.update(doc(db, path), { users: [alice, linked(pere, 'mallory'), anna, expulsat], memberUids: arrayUnion('mallory') });
+      batch.set(doc(db, `${path}/logs/l1`), { message: 's\'ha unit al grup com a Pere' });
+      await assertSucceeds(batch.commit());
+    });
+
+    it('PERMET quedar-se una fitxa antiga que no té el camp linkedUid', async () => {
+      await assertSucceeds(claimAs('mallory', [alice, pere, linked(anna, 'mallory'), expulsat]));
+    });
+
+    it('BLOQUEJA prendre la fitxa d\'algú que ja té compte', async () => {
+      await assertFails(claimAs('mallory', [linked(alice, 'mallory'), pere, anna, expulsat]));
+    });
+
+    it('BLOQUEJA una fitxa que un altre ja ha ocupat abans', async () => {
+      await assertSucceeds(claimAs('bob', [alice, linked(pere, 'bob'), anna, expulsat]));
+      await assertFails(claimAs('mallory', [alice, linked(pere, 'mallory'), anna, expulsat]));
+    });
+
+    it('BLOQUEJA enllaçar la fitxa al compte d\'una altra persona', async () => {
+      await assertFails(claimAs('mallory', [alice, linked(pere, 'victim-uid'), anna, expulsat]));
+      await assertFails(claimAs('mallory', [alice, linked(pere, 'victim-uid'), anna, expulsat], 'victim-uid'));
+    });
+
+    it('BLOQUEJA aprofitar-ho per canviar el nom o les persones de la fitxa', async () => {
+      await assertFails(claimAs('mallory', [alice, { ...linked(pere, 'mallory'), name: 'Un altre' }, anna, expulsat]));
+      await assertFails(claimAs('mallory', [alice, { ...linked(pere, 'mallory'), headcount: 1 }, anna, expulsat]));
+      await assertFails(claimAs('mallory', [alice, { ...linked(pere, 'mallory'), id: 'u-nou' }, anna, expulsat]));
+    });
+
+    it('BLOQUEJA ocupar dues fitxes alhora o tocar-ne una altra de pas', async () => {
+      await assertFails(claimAs('mallory', [alice, linked(pere, 'mallory'), linked(anna, 'mallory'), expulsat]));
+      await assertFails(claimAs('mallory', [{ ...alice, name: 'PWNED' }, linked(pere, 'mallory'), anna, expulsat]));
+      await assertFails(claimAs('mallory', [linked(pere, 'mallory'), anna, expulsat]));
+    });
+
+    it('BLOQUEJA tornar a entrar amb la fitxa d\'algú eliminat del grup', async () => {
+      await assertFails(claimAs('mallory', [alice, pere, anna, linked(expulsat, 'mallory')]));
+      await assertFails(claimAs('mallory', [alice, pere, anna, { ...linked(expulsat, 'mallory'), isDeleted: false }]));
+    });
+
+    it('BLOQUEJA colar un altre camp del grup mentre s\'ocupa la fitxa', async () => {
+      await assertFails(updateDoc(doc(asUser('mallory'), path), {
+        users: [alice, linked(pere, 'mallory'), anna, expulsat], memberUids: arrayUnion('mallory'), ownerId: 'mallory',
+      }));
+    });
+
+    it('PERMET que un membre afegeixi un convidat i en desvinculi un compte', async () => {
+      const db = asUser('alice');
+      await assertSucceeds(updateDoc(doc(db, path), { users: arrayUnion({ id: 'u-nou', name: 'Nou', linkedUid: null }) }));
+      await assertSucceeds(claimAs('bob', [alice, linked(pere, 'bob'), anna, expulsat, { id: 'u-nou', name: 'Nou', linkedUid: null }]));
+      await assertSucceeds(updateDoc(doc(db, path), { users: [alice, pere, anna, expulsat], memberUids: ['alice'] }));
+      await assertFails(getDoc(doc(asUser('bob'), `${path}/expenses/e1`)));
+    });
   });
 
   it('PERMET que un membre existent editi qualsevol altre camp (configuració normal)', async () => {

@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react';
 import QRCode from 'react-qr-code';
-import { Share2, Copy, Check, Crown, Trash2, Link as LinkIcon, Users, Edit2, UserCheck, ChevronDown } from 'lucide-react';
+import { Share2, Copy, Check, Crown, Trash2, Link as LinkIcon, Users, Edit2, UserCheck, Unlink } from 'lucide-react';
 import Modal from '../Modal';
 import Avatar from '../Avatar'; 
 import { TripUser } from '../../types';
 import { ToastType } from '../Toast';
 import { useTripMeta } from '../../context/TripContext';
 import { TripService } from '../../services/tripService';
+import AddGuestForm from './AddGuestForm';
+import HeadcountSelect from './HeadcountSelect';
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
 import { countPeople, formatHeadcount, getActiveUsers, getHeadcount } from '../../utils/participants';
-import { BUSINESS_RULES } from '../../config/businessRules';
-
-const HEADCOUNT_OPTIONS = Array.from({ length: BUSINESS_RULES.MAX_HEADCOUNT }, (_, i) => i + 1);
+import { canUnlinkAccount } from '../../utils/guests';
 
 interface GroupModalProps {
   isOpen: boolean;
@@ -20,9 +20,12 @@ interface GroupModalProps {
   initialTab?: 'members' | 'share';
   removeMember: (targetUserId: string, targetUserName: string) => Promise<boolean>;
   updateHeadcount: (targetUserId: string, headcount: number) => Promise<boolean>;
+  addGuest: (name: string, headcount: number) => Promise<boolean>;
+  claimGuestProfile: (guestId: string) => Promise<boolean>;
+  unlinkAccount: (userId: string) => Promise<boolean>;
 }
 
-export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'members', removeMember, updateHeadcount }: GroupModalProps) {
+export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'members', removeMember, updateHeadcount, addGuest, claimGuestProfile, unlinkAccount }: GroupModalProps) {
   const { tripData, currentUser } = useTripMeta();
   const { trigger } = useHapticFeedback();
 
@@ -72,20 +75,24 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
     setLoadingAction(null);
   };
 
-  const handleClaimUser = async (tripUserId: string) => {
+  const handleClaimUser = async (guest: TripUser) => {
     trigger('heavy'); 
-    if (!currentUser) return;
-    if (!window.confirm("Aquest usuari ets tu?")) return;
-    
-    setLoadingAction(tripUserId);
-    try {
-        await TripService.linkUserToAccount(tripData.id, tripUserId, currentUser);
-        showToast("Perfil vinculat!", 'success');
-    } catch {
-        showToast("Error en vincular", 'error');
-    } finally {
-        setLoadingAction(null);
-    }
+    if (!window.confirm(`Ets ${guest.name} (${formatHeadcount(getHeadcount(guest))})? Et quedaràs aquesta fitxa amb les seves despeses, i la que tens ara desapareixerà del grup.`)) return;
+    setLoadingAction(guest.id);
+    await claimGuestProfile(guest.id);
+    setLoadingAction(null);
+  };
+
+  const handleUnlink = async (target: TripUser, isMe: boolean) => {
+    trigger('medium');
+    const message = isMe
+      ? `No ets ${target.name}? La fitxa i les despeses es queden al grup. Tu n'hauràs de tornar a entrar i triar qui ets.`
+      : `Desvincular el compte de ${target.name}? La fitxa i les despeses es queden al grup. Aquesta persona hi haurà de tornar a entrar i triar qui és.`;
+    if (!window.confirm(message)) return;
+    setLoadingAction(target.id);
+    const isUnlinked = await unlinkAccount(target.id);
+    setLoadingAction(null);
+    if (isUnlinked && isMe) onClose();
   };
 
   const handleSaveName = async () => {
@@ -175,10 +182,13 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
                     </p>
                 </div>
                 
+                <AddGuestForm onAdd={addGuest} />
+
                 <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar pb-4">
                     {activeUsers.map((u: TripUser, idx) => {
                         const isLinked = !!u.linkedUid;
-                        const isMe = currentUser && u.linkedUid === currentUser.uid;
+                        const isMe = !!currentUser && u.linkedUid === currentUser.uid;
+                        const unlinkLabel = isMe ? `No soc ${u.name}` : `Desvincular el compte de ${u.name}`;
 
                         return (
                             <div key={u.id} className="group relative bg-white dark:bg-slate-900/50 p-4 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-lg hover:border-slate-200 dark:hover:border-slate-700 hover:-translate-y-0.5" style={{ animationDelay: `${idx * 50}ms` }}>
@@ -226,8 +236,13 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
 
                                 <div className="flex items-center gap-2 shrink-0">
                                     {!isLinked && currentUser && (
-                                        <button onClick={() => handleClaimUser(u.id)} disabled={!!loadingAction} className="relative overflow-hidden px-4 py-2 rounded-xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider shadow-lg shadow-indigo-500/30 hover:bg-indigo-700 active:scale-95 transition-all">
-                                            <span className="relative z-10">Sóc jo</span>
+                                        <button onClick={() => handleClaimUser(u)} disabled={!!loadingAction} className="relative overflow-hidden px-4 py-2 rounded-xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider shadow-lg shadow-indigo-500/30 hover:bg-indigo-700 active:scale-95 transition-all">
+                                            <span className="relative z-10">Soc jo</span>
+                                        </button>
+                                    )}
+                                    {canUnlinkAccount(tripData, u, currentUser?.uid) && (
+                                        <button onClick={() => handleUnlink(u, isMe)} disabled={!!loadingAction} aria-label={unlinkLabel} title={unlinkLabel} className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 border border-transparent transition-all">
+                                            <Unlink size={16} strokeWidth={2.5} />
                                         </button>
                                     )}
                                     {!isMe && (
@@ -240,17 +255,11 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
 
                               <label className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{isMe ? 'Quantes persones sou?' : 'Quantes persones són?'}</span>
-                                  <span className="relative shrink-0">
-                                      <select
-                                          value={savingHeadcount?.userId === u.id ? savingHeadcount.value : getHeadcount(u)}
-                                          onChange={(e) => handleHeadcountChange(u.id, Number(e.target.value))}
-                                          disabled={!!savingHeadcount || !!loadingAction}
-                                          className="h-10 pl-3 pr-8 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none appearance-none cursor-pointer focus:border-indigo-500 disabled:opacity-60"
-                                      >
-                                          {HEADCOUNT_OPTIONS.map(n => <option key={n} value={n}>{formatHeadcount(n)}</option>)}
-                                      </select>
-                                      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                  </span>
+                                  <HeadcountSelect
+                                      value={savingHeadcount?.userId === u.id ? savingHeadcount.value : getHeadcount(u)}
+                                      onChange={(value) => handleHeadcountChange(u.id, value)}
+                                      disabled={!!savingHeadcount || !!loadingAction}
+                                  />
                               </label>
                             </div>
                         );

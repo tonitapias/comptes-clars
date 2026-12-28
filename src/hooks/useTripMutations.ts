@@ -12,6 +12,7 @@ import { BUSINESS_RULES } from '../config/businessRules';
 import { TripService } from '../services/tripService';
 import { onLateWriteError, WriteOutcome } from '../utils/pendingWrites';
 import { getKnownRoster } from '../utils/expenseParticipants';
+import { findUserByAccount, getOwnerUid, hasMovements } from '../utils/guests';
 
 // --- DICCIONARI DE FALLBACKS D'ERROR ---
 const LEAVE_ERRORS_FALLBACK: Record<string, string> = {
@@ -27,7 +28,7 @@ const LEAVE_ERRORS_FALLBACK: Record<string, string> = {
 // Exportada perquè és l'ÚNICA definició de "qui és el propietari" a tota
 // l'app — LandingPage.tsx la reutilitza en comptes de reimplementar-la.
 export const isUserOwner = (tripData: TripData, userId: string): boolean => {
-  return tripData.ownerId === userId || tripData.memberUids?.[0] === userId;
+  return getOwnerUid(tripData) === userId;
 };
 
 // [FASE 2 MILLORA]: Centralitzem les regles de negoci fora del cicle de vida de React
@@ -289,19 +290,44 @@ export function useTripMutations() {
     return true;
   }, [actions, expenses, tripData, showToast, t, notifySuccess, requireOnlineForCritical]);
 
-  const joinTrip = useCallback(async () => {
-     if (!requireOnlineForCritical() || !currentUser) return;
-     try {
-         const res = await actions.joinTrip(currentUser);
-         if (!res.success) {
-             showToast(res.error || t('ACTIONS.JOIN_TRIP_ERROR', LITERALS.ACTIONS.JOIN_TRIP_ERROR), 'error');
-             return;
-         }
-         notifySuccess(t('ACTIONS.JOIN_TRIP_SUCCESS', LITERALS.ACTIONS.JOIN_TRIP_SUCCESS));
-     } catch(e: unknown) { 
-         showToast(parseAppError(e, t), 'error');
-     }
-  }, [actions, currentUser, showToast, t, requireOnlineForCritical, notifySuccess]); 
+  const addGuest = useCallback(async (name: string, headcount: number) => {
+    if (!requireOnlineForCritical()) return false;
+    const res = await actions.addGuest(name, headcount);
+    if (!res.success) {
+      showToast(res.error || t('ERRORS.UNEXPECTED', LITERALS.ERRORS.UNEXPECTED), 'error');
+      return false;
+    }
+    notifySuccess(t('ACTIONS.ADD_GUEST_SUCCESS', LITERALS.ACTIONS.ADD_GUEST_SUCCESS));
+    return true;
+  }, [actions, showToast, t, notifySuccess, requireOnlineForCritical]);
+
+  // La fitxa amb què es va entrar per error es descarta: només es pot fer si està buida.
+  const claimGuestProfile = useCallback(async (guestId: string) => {
+    if (!requireOnlineForCritical() || !tripData || !currentUser) return false;
+    const myUser = findUserByAccount(tripData.users, currentUser.uid);
+    if (myUser && hasMovements(myUser.id, expenses, tripData.payments || [])) {
+      showToast(t('ERRORS.CLAIM_HAS_MOVEMENTS', LITERALS.ERRORS.CLAIM_HAS_MOVEMENTS), 'error', 6000);
+      return false;
+    }
+    const res = await actions.claimGuestProfile(guestId, currentUser);
+    if (!res.success) {
+      showToast(res.error || t('ERRORS.UNEXPECTED', LITERALS.ERRORS.UNEXPECTED), 'error');
+      return false;
+    }
+    notifySuccess(t('ACTIONS.CLAIM_GUEST_SUCCESS', LITERALS.ACTIONS.CLAIM_GUEST_SUCCESS));
+    return true;
+  }, [actions, currentUser, tripData, expenses, showToast, t, notifySuccess, requireOnlineForCritical]);
+
+  const unlinkAccount = useCallback(async (userId: string) => {
+    if (!requireOnlineForCritical()) return false;
+    const res = await actions.unlinkAccount(userId);
+    if (!res.success) {
+      showToast(res.error || t('ERRORS.UNEXPECTED', LITERALS.ERRORS.UNEXPECTED), 'error');
+      return false;
+    }
+    notifySuccess(t('ACTIONS.UNLINK_ACCOUNT_SUCCESS', LITERALS.ACTIONS.UNLINK_ACCOUNT_SUCCESS));
+    return true;
+  }, [actions, showToast, t, notifySuccess, requireOnlineForCritical]);
 
   const deleteTrip = useCallback(async () => {
     if (!requireOnlineForCritical() || !tripData || !currentUser) return;
@@ -320,8 +346,8 @@ export function useTripMutations() {
   }, [actions, navigate, showToast, t, tripData, currentUser, requireOnlineForCritical]); 
 
   const memoizedMutations = useMemo(() => ({
-    updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, joinTrip, deleteTrip
-  }), [updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, joinTrip, deleteTrip]);
+    updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, addGuest, claimGuestProfile, unlinkAccount, deleteTrip
+  }), [updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, addGuest, claimGuestProfile, unlinkAccount, deleteTrip]);
 
   return { toast, showToast, clearToast, mutations: memoizedMutations };
 }

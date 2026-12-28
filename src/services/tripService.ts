@@ -8,10 +8,20 @@ import { User } from 'firebase/auth';
 import { db, auth } from '../config/firebase';
 import { DB_PATHS, TRIP_DOC_PREFIX } from '../config/dbPaths';
 import { Expense, TripData, Settlement, TripUser, LogEntry, Currency, Payment } from '../types';
-import { ExpenseSchema, ExpensePartialSchema, HeadcountSchema } from '../utils/validation';
+import { ExpenseSchema, ExpensePartialSchema, HeadcountSchema, TripUserSchema } from '../utils/validation';
 import { waitForSync, WriteOutcome } from '../utils/pendingWrites';
 import { formatHeadcount } from '../utils/participants';
 import { addParticipant, canAddParticipant, getParticipantIds } from '../utils/expenseParticipants';
+import { canUnlinkAccount, claimGuest, findUserByAccount, getGuests, isNameTaken, unlinkAccount } from '../utils/guests';
+
+/** Qui diu ser qui s'uneix: un convidat ja apuntat, o algú nou (`null`). */
+export interface JoinChoice {
+  guestId: string | null;
+}
+
+export type JoinResult =
+  | { status: 'joined' }
+  | { status: 'choose'; tripName: string; guests: TripUser[] };
 
 const tripConverter: FirestoreDataConverter<TripData> = {
   toFirestore: (trip: TripData) => {
@@ -259,26 +269,30 @@ export const TripService = {
     return waitForSync(batch.commit());
   },
 
-  joinTripViaLink: async (tripId: string, user: User): Promise<void> => {
-    try {
-      const tripRef = getTripRef(tripId);
-      const tripSnap = await getDoc(tripRef);
-      
+  // Unir-se al grup. Si hi ha convidats sense compte i no s'ha dit qui s'és, no escriu
+  // res i retorna la llista perquè la persona triï: si entrés directament com a nova,
+  // sortiria duplicada. Transacció perquè dues persones no es quedin la mateixa fitxa.
+  joinTrip: async (tripId: string, user: User, choice?: JoinChoice): Promise<JoinResult> => {
+    // El codi l'escriu la persona: amb una barra (un enllaç enganxat) no és una ruta vàlida.
+    if (tripId.includes('/')) throw new Error("ERRORS.JOIN_INVALID_CODE");
+    const tripRef = getTripRef(tripId);
+
+    return runTransaction(db, async (transaction): Promise<JoinResult> => {
+      const tripSnap = await transaction.get(tripRef);
       if (!tripSnap.exists()) throw new Error("ERRORS.JOIN_INVALID_CODE");
-      
-      const data = tripSnap.data();
-      if (data.isDeleted) throw new Error("ERRORS.JOIN_TRIP_DELETED");
 
-      const currentUsers = data.users || [];
-      const alreadyExists = currentUsers.some(u => u.linkedUid === user.uid);
+      const { users, memberUids, isDeleted, name } = tripSnap.data();
+      if (isDeleted) throw new Error("ERRORS.JOIN_TRIP_DELETED");
 
-      if (alreadyExists) {
-        if (data.memberUids && !data.memberUids.includes(user.uid)) {
-          await updateDoc(tripRef, { memberUids: arrayUnion(user.uid) });
-        }
-        return; 
+      if (findUserByAccount(users, user.uid)) {
+        if (!memberUids?.includes(user.uid)) transaction.update(tripRef, { memberUids: arrayUnion(user.uid) });
+        return { status: 'joined' };
       }
 
+      const guests = getGuests(users);
+      if (guests.length > 0 && !choice) return { status: 'choose', tripName: name, guests };
+
+      const guestId = choice?.guestId;
       const newUser: TripUser = {
         id: generateId(),
         name: user.displayName || user.email?.split('@')[0] || 'Usuari',
@@ -287,26 +301,39 @@ export const TripService = {
         isDeleted: false,
         photoUrl: user.photoURL || null
       };
+      const updatedUsers = guestId ? claimGuest(users, guestId, user) : [...users, newUser];
+      const guestName = guests.find(g => g.id === guestId)?.name;
+      const log = createLogEntry(guestName ? `s'ha unit al grup com a ${guestName}` : `s'ha unit al grup`, 'join');
 
-      const log = createLogEntry(`s'ha unit al grup`, 'join');
+      transaction.update(tripRef, { users: updatedUsers, memberUids: arrayUnion(user.uid) });
+      transaction.set(doc(getLogsCol(tripId), log.id), log);
+      return { status: 'joined' };
+    });
+  },
 
-      const batch = writeBatch(db);
-      batch.update(tripRef, {
-        users: arrayUnion(newUser),
-        memberUids: arrayUnion(user.uid)
-      });
-      batch.set(doc(getLogsCol(tripId), log.id), log);
-      
-      await batch.commit();
-      
-    } catch (error: unknown) { 
-      console.error("Error en unir-se al viatge:", error);
-      const isPermissionDenied = error && typeof error === 'object' && 'code' in error && error.code === 'permission-denied';
-      if (isPermissionDenied) throw new Error("ERRORS.PERMISSION_DENIED");
-      
-      if (error instanceof Error) throw new Error(error.message); 
-      throw new Error("ERRORS.JOIN_FAILED");
-    }
+  // Afegeix algú que encara no té compte. Ja pot sortir a les despeses, i quan entri
+  // es quedarà aquesta mateixa fitxa (vegeu `joinTrip`).
+  addGuest: async (tripId: string, name: string, headcount: number): Promise<void> => {
+    const guest: TripUser = {
+      id: generateId(),
+      name: TripUserSchema.shape.name.parse(name),
+      linkedUid: null,
+      isAuth: false,
+      isDeleted: false,
+      headcount: HeadcountSchema.parse(headcount)
+    };
+    const tripRef = getTripRef(tripId);
+
+    await runTransaction(db, async (transaction) => {
+      const tripSnap = await transaction.get(tripRef);
+      if (!tripSnap.exists()) throw new Error("ERRORS.TRIP_NOT_FOUND");
+      const { users } = tripSnap.data();
+      if (isNameTaken(guest.name, users)) throw new Error("ERRORS.NAME_TAKEN");
+
+      const log = createLogEntry(`ha afegit ${guest.name} com a convidat`, 'settings');
+      transaction.update(tripRef, { users: [...users, guest] });
+      transaction.set(doc(getLogsCol(tripId), log.id), log);
+    });
   },
 
   updateTripUserName: async (tripId: string, userId: string, newName: string): Promise<void> => {
@@ -461,26 +488,43 @@ export const TripService = {
     await batch.commit();
   },
 
-  linkUserToAccount: async (tripId: string, tripUserId: string, user: User): Promise<void> => {
+  // Un membre que havia entrat com a nou es queda la fitxa de convidat que ja tenia.
+  claimGuestProfile: async (tripId: string, guestId: string, user: User): Promise<void> => {
     const tripRef = getTripRef(tripId);
-    const tripSnap = await getDoc(tripRef);
-    if (!tripSnap.exists()) throw new Error("ERRORS.TRIP_NOT_FOUND");
 
-    const data = tripSnap.data();
-    const updatedUsers = data.users.map(u => {
-      if (u.id === tripUserId) return { ...u, linkedUid: user.uid, photoUrl: user.photoURL || null, isAuth: true };
-      return u;
+    await runTransaction(db, async (transaction) => {
+      const tripSnap = await transaction.get(tripRef);
+      if (!tripSnap.exists()) throw new Error("ERRORS.TRIP_NOT_FOUND");
+      const { users } = tripSnap.data();
+      const updatedUsers = claimGuest(users, guestId, user);
+
+      const guestName = users.find(u => u.id === guestId)?.name;
+      const log = createLogEntry(`ha indicat que és ${guestName}`, 'join');
+      transaction.update(tripRef, { users: updatedUsers, memberUids: arrayUnion(user.uid) });
+      transaction.set(doc(getLogsCol(tripId), log.id), log);
     });
+  },
 
-    const log = createLogEntry(`ha reclamat un perfil`, 'join');
+  // Desfà una vinculació equivocada: la fitxa torna a ser de convidat, amb les seves
+  // despeses, i el compte surt del grup fins que s'hi torni a unir.
+  unlinkAccount: async (tripId: string, userId: string): Promise<void> => {
+    const tripRef = getTripRef(tripId);
 
-    const batch = writeBatch(db);
-    batch.update(tripRef, { 
-      users: updatedUsers, 
-      memberUids: arrayUnion(user.uid)
+    await runTransaction(db, async (transaction) => {
+      const tripSnap = await transaction.get(tripRef);
+      if (!tripSnap.exists()) throw new Error("ERRORS.TRIP_NOT_FOUND");
+      const trip = tripSnap.data();
+      const { users, memberUids = [] } = trip;
+      const target = users.find(u => u.id === userId);
+      if (!target?.linkedUid) throw new Error("ERRORS.USER_NOT_FOUND");
+      if (!canUnlinkAccount(trip, target, auth.currentUser?.uid)) throw new Error("ERRORS.CANNOT_UNLINK_OWNER");
+
+      const log = createLogEntry(`ha desvinculat el compte de ${target.name}`, 'settings');
+      transaction.update(tripRef, {
+        users: unlinkAccount(users, userId),
+        memberUids: memberUids.filter(uid => uid !== target.linkedUid)
+      });
+      transaction.set(doc(getLogsCol(tripId), log.id), log);
     });
-    batch.set(doc(getLogsCol(tripId), log.id), log);
-    
-    await batch.commit();
   }
 };

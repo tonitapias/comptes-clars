@@ -15,6 +15,7 @@ interface TripMetaState {
   error: string | null;
   currentUser: User | null;
   isMember: boolean;
+  needsToJoin: boolean; // Ha obert el grup sense ser-ne membre
   isOffline: boolean; 
 }
 
@@ -43,17 +44,13 @@ const TripMigrator = React.memo(({ tripId, tripData }: { tripId: string | undefi
 });
 
 export function TripProvider({ children, tripId, currentUser }: TripProviderProps) {
-  const { tripData, expenses, pendingIds, loading, error, isOffline } = useTripData(tripId);
+  const { tripData, expenses, pendingIds, isMember, needsToJoin, loading, error, isOffline } = useTripData(tripId, currentUser?.uid);
   const actions = useTripActions(tripId);
   
-  const isMember = useMemo(() => {
-    return !!(currentUser && tripData?.memberUids?.includes(currentUser.uid));
-  }, [currentUser, tripData?.memberUids]);
-
   // [FASE 2 FIX]: Dades estructurals del viatge (muten poc)
   const metaValue = useMemo<TripMetaState>(() => ({
-    tripId, tripData, loading, error, currentUser, isMember, isOffline
-  }), [tripId, tripData, loading, error, currentUser, isMember, isOffline]);
+    tripId, tripData, loading, error, currentUser, isMember, needsToJoin, isOffline
+  }), [tripId, tripData, loading, error, currentUser, isMember, needsToJoin, isOffline]);
 
   // [FASE 2 FIX]: Dades de despeses (muten sovint quan s'afegeix/edita/esborra)
   const expensesValue = useMemo<TripExpensesState>(() => ({

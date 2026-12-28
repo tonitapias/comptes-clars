@@ -1,5 +1,5 @@
 // src/hooks/useTripData.ts
-import { useReducer, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useReducer, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { doc, collection, onSnapshot, FirestoreError, query, orderBy, limit, QueryDocumentSnapshot } from 'firebase/firestore'; 
 import { db } from '../config/firebase';
 import { DB_PATHS } from '../config/dbPaths';
@@ -33,14 +33,15 @@ const subscribeToOnlineStatus = (callback: () => void) => {
 const subscribeWithPending = (
   path: string,
   onData: (docs: QueryDocumentSnapshot[]) => void,
-  onPending: (docs: QueryDocumentSnapshot[]) => void
+  onPending: (docs: QueryDocumentSnapshot[]) => void,
+  onError: (error: FirestoreError) => void
 ) => {
   let isFirst = true;
   return onSnapshot(collection(db, path), { includeMetadataChanges: true }, (snapshot) => {
     onPending(snapshot.docs);
     if (isFirst || snapshot.docChanges().length > 0) onData(snapshot.docs);
     isFirst = false;
-  });
+  }, onError);
 };
 
 // --- 1. DEFINICIÓ DE L'ESTAT ---
@@ -52,6 +53,8 @@ interface TripDataState {
   pendingExpenseIds: ReadonlySet<string>;
   pendingPaymentIds: ReadonlySet<string>;
   error: string | null;
+  isTripConfirmed: boolean; // El document del grup ve del servidor, no de la còpia local
+  accessDenied: boolean; // El servidor no deixa llegir les despeses: no s'és membre
   loadStatus: {
     trip: boolean;
     expenses: boolean;
@@ -67,6 +70,8 @@ const initialState: TripDataState = {
   pendingExpenseIds: new Set(),
   pendingPaymentIds: new Set(),
   error: null,
+  isTripConfirmed: false,
+  accessDenied: false,
   loadStatus: { trip: false, expenses: false, payments: false }
 };
 
@@ -74,8 +79,10 @@ const initialState: TripDataState = {
 type TripDataAction =
   | { type: 'CLEAR' }
   | { type: 'INIT_FETCH' }
-  | { type: 'TRIP_SUCCESS'; payload: TripData | null }
+  | { type: 'TRIP_SUCCESS'; payload: TripData | null; isConfirmed: boolean }
   | { type: 'TRIP_ERROR'; payload: string }
+  | { type: 'ACCESS_DENIED' }
+  | { type: 'ACCESS_RETRY' }
   | { type: 'EXPENSES_SUCCESS'; payload: Expense[] }
   | { type: 'PAYMENTS_SUCCESS'; payload: Payment[] }
   | { type: 'PENDING_CHANGED'; key: 'pendingExpenseIds' | 'pendingPaymentIds'; docs: QueryDocumentSnapshot[] }
@@ -92,6 +99,7 @@ function tripDataReducer(state: TripDataState, action: TripDataAction): TripData
       return {
         ...state,
         rawTripData: action.payload,
+        isTripConfirmed: action.isConfirmed,
         error: action.payload ? null : "Grup no trobat",
         loadStatus: { ...state.loadStatus, trip: true }
       };
@@ -101,6 +109,10 @@ function tripDataReducer(state: TripDataState, action: TripDataAction): TripData
         error: action.payload,
         loadStatus: { ...state.loadStatus, trip: true }
       };
+    case 'ACCESS_DENIED':
+      return { ...state, accessDenied: true };
+    case 'ACCESS_RETRY':
+      return { ...state, accessDenied: false, loadStatus: { ...state.loadStatus, expenses: false, payments: false } };
     case 'EXPENSES_SUCCESS':
       return {
         ...state,
@@ -128,8 +140,9 @@ function tripDataReducer(state: TripDataState, action: TripDataAction): TripData
 }
 
 // --- 4. EL HOOK ---
-export function useTripData(tripId: string | undefined) {
+export function useTripData(tripId: string | undefined, uid: string | undefined) {
   const [state, dispatch] = useReducer(tripDataReducer, initialState);
+  const [subscriptionAttempt, setSubscriptionAttempt] = useState(0);
 
   const isOffline = useSyncExternalStore(
     subscribeToOnlineStatus,
@@ -147,7 +160,12 @@ export function useTripData(tripId: string | undefined) {
 
     const unsubTrip = onSnapshot(doc(db, DB_PATHS.getTripDocPath(tripId)), 
       (docSnap) => {
-        dispatch({ type: 'TRIP_SUCCESS', payload: docSnap.exists() ? (docSnap.data() as TripData) : null });
+        const { fromCache, hasPendingWrites } = docSnap.metadata;
+        dispatch({
+          type: 'TRIP_SUCCESS',
+          payload: docSnap.exists() ? (docSnap.data() as TripData) : null,
+          isConfirmed: !fromCache && !hasPendingWrites
+        });
       }, 
       (err: FirestoreError) => {
         dispatch({ 
@@ -157,12 +175,24 @@ export function useTripData(tripId: string | undefined) {
       }
     );
 
+    return unsubTrip;
+  }, [tripId]);
+
+  useEffect(() => {
+    if (!tripId) return;
+
+    const handleError = (error: FirestoreError) => {
+      console.error('Error escoltant les dades del grup:', error);
+      if (error.code === 'permission-denied') dispatch({ type: 'ACCESS_DENIED' });
+    };
+
     const unsubExpenses = subscribeWithPending(DB_PATHS.getExpensesCollectionPath(tripId),
       (docs) => {
         const data = docs.map(doc => ({ id: doc.id, ...doc.data() })) as Expense[];
         dispatch({ type: 'EXPENSES_SUCCESS', payload: data });
       },
-      (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingExpenseIds', docs })
+      (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingExpenseIds', docs }),
+      handleError
     );
 
     const unsubPayments = subscribeWithPending(DB_PATHS.getPaymentsCollectionPath(tripId),
@@ -170,7 +200,8 @@ export function useTripData(tripId: string | undefined) {
         const data = docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payment[];
         dispatch({ type: 'PAYMENTS_SUCCESS', payload: data });
       },
-      (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingPaymentIds', docs })
+      (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingPaymentIds', docs }),
+      handleError
     );
 
     // [FASE 2 FIX]: Optimitització crítica de lectures. Només ens subscrivim als últims 50 logs.
@@ -184,17 +215,37 @@ export function useTripData(tripId: string | undefined) {
       (snapshot) => {
         const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as LogEntry[];
         dispatch({ type: 'LOGS_SUCCESS', payload: data });
-      }
+      },
+      handleError
     );
 
     return () => {
-      unsubTrip(); unsubExpenses(); unsubPayments(); unsubLogs();
+      unsubExpenses(); unsubPayments(); unsubLogs();
     };
-  }, [tripId]);
+  }, [tripId, subscriptionAttempt]);
+
+  const isMember = !!uid && !!state.rawTripData?.memberUids?.includes(uid);
+  // Amb la còpia local no n'hi ha prou: podria ser anterior a la unió d'aquest usuari.
+  const needsToJoin = !!uid && !!state.rawTripData && !isMember && (state.accessDenied || state.isTripConfirmed);
+
+  // Firestore dona per acabada una subscripció denegada: quan la persona s'uneix, cal
+  // tornar-la a obrir. Només en passar de no-membre a membre, per no entrar en bucle si
+  // el servidor continués denegant l'accés per un altre motiu.
+  const wasOutside = useRef(false);
+  useEffect(() => {
+    if (needsToJoin) {
+      wasOutside.current = true;
+    } else if (wasOutside.current && isMember) {
+      wasOutside.current = false;
+      dispatch({ type: 'ACCESS_RETRY' });
+      setSubscriptionAttempt(attempt => attempt + 1);
+    }
+  }, [needsToJoin, isMember]);
 
   const loading = useMemo(() => {
+    if (needsToJoin) return false;
     return !state.loadStatus.trip || !state.loadStatus.expenses || !state.loadStatus.payments;
-  }, [state.loadStatus]);
+  }, [state.loadStatus, needsToJoin]);
 
   const tripData = useMemo(() => {
     if (!state.rawTripData) return null;
@@ -215,6 +266,8 @@ export function useTripData(tripId: string | undefined) {
     tripData, 
     expenses: state.expenses, 
     pendingIds,
+    isMember,
+    needsToJoin,
     loading, 
     error: state.error, 
     isOffline 
