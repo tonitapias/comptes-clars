@@ -129,11 +129,13 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 
 # Opcionals
-# App Check: clau de reCAPTCHA v3 (no Enterprise). Només s'activa en producció.
+# App Check: clau de reCAPTCHA Enterprise. Només s'activa en producció.
 VITE_RECAPTCHA_SITE_KEY=
 # Avisos d'errors amb Sentry
 VITE_SENTRY_DSN=
 ```
+
+Si vols fer servir App Check, crea la clau a Google Cloud (**Fraud Defense**, abans reCAPTCHA Enterprise) amb els teus dominis i registra-hi l'app web a la consola de Firebase, a **App Check → Apps**. No n'activis l'obligatorietat fins que hi vegis arribar peticions verificades: si no, ningú podria entrar.
 
 ### 3. Desplega les regles de seguretat
 
