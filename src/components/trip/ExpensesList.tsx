@@ -4,6 +4,7 @@ import { Search, Receipt, ArrowRightLeft, Paperclip, Loader2, Calendar, X, Slide
 import { CATEGORIES } from '../../utils/constants';
 import { Expense, CategoryId, TripUser, Currency, } from '../../types';
 import { formatCurrency, formatDateDisplay, isSameCalendarDay } from '../../utils/formatters';
+import { describeSplit, hasSameSplit } from '../../utils/expenseParticipants';
 import { useTripMeta } from '../../context/TripContext'; 
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
 
@@ -40,6 +41,7 @@ interface MemoizedExpenseItemProps {
   isToday: boolean;
   payerName: string;
   involvedName: string;
+  splitLabel: string;
   category: typeof CATEGORIES[0];
   colorBase: string;
   isTransfer: boolean;
@@ -56,9 +58,13 @@ const arePropsEqual = (prev: MemoizedExpenseItemProps, next: MemoizedExpenseItem
     prev.expense.title === next.expense.title &&
     prev.expense.date === next.expense.date &&
     prev.expense.category === next.expense.category &&
+    // Sense això, canviar només el repartiment deixava la fila amb la despesa antiga:
+    // en tornar-la a obrir i desar, es perdia el canvi.
+    hasSameSplit(prev.expense, next.expense) &&
     prev.showDateHeader === next.showDateHeader &&
     prev.payerName === next.payerName &&
     prev.involvedName === next.involvedName &&
+    prev.splitLabel === next.splitLabel &&
     prev.currency.code === next.currency.code
   );
 };
@@ -70,6 +76,7 @@ const MemoizedExpenseItem = React.memo(({
   isToday,
   payerName,
   involvedName,
+  splitLabel,
   category,
   colorBase,
   isTransfer,
@@ -127,14 +134,10 @@ const MemoizedExpenseItem = React.memo(({
                               <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 font-medium">
                                   <span className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide font-bold">{payerName}</span>
                                   {isTransfer && <ArrowDownRight size={10} />}
-                                  <span className="truncate max-w-[100px] opacity-80">
-                                      {isTransfer 
-                                          ? involvedName
-                                          : (expense.splitType !== 'equal' ? '• Manual' : '')
-                                      }
-                                  </span>
+                                  {isTransfer && <span className="truncate max-w-[100px] opacity-80">{involvedName}</span>}
                                   {expense.receiptUrl && <Paperclip size={10} className="text-indigo-400" />}
                               </div>
+                              {splitLabel && <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">{splitLabel}</p>}
                           </div>
                       </div>
 
@@ -342,6 +345,7 @@ const mergedExpenses = useMemo(() => {
                           isToday={isToday}
                           payerName={payerName}
                           involvedName={involvedName}
+                          splitLabel={describeSplit(expense, tripData.users)}
                           category={category}
                           colorBase={colorBase}
                           isTransfer={isTransfer}

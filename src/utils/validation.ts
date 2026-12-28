@@ -116,6 +116,8 @@ const ExpenseObjectSchema = z.object({
     )
   ).optional(),
 
+  roster: z.array(z.string()).optional(),
+
   receiptUrl: z.string().url("L'enllaç de la imatge no és vàlid").optional().nullable(),
 
   originalAmount: z.number().positive().optional(),

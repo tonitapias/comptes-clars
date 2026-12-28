@@ -11,6 +11,7 @@ import { Expense, TripData, Settlement, TripUser, LogEntry, Currency, Payment } 
 import { ExpenseSchema, ExpensePartialSchema, HeadcountSchema } from '../utils/validation';
 import { waitForSync, WriteOutcome } from '../utils/pendingWrites';
 import { formatHeadcount } from '../utils/participants';
+import { addParticipant, canAddParticipant, getParticipantIds } from '../utils/expenseParticipants';
 
 const tripConverter: FirestoreDataConverter<TripData> = {
   toFirestore: (trip: TripData) => {
@@ -348,6 +349,49 @@ export const TripService = {
       const log = createLogEntry(`ha indicat que ${target.name} compta per ${formatHeadcount(headcount)}`, 'settings');
 
       transaction.update(tripRef, { users: users.map(u => u.id === userId ? { ...u, headcount } : u) });
+      transaction.set(doc(getLogsCol(tripId), log.id), log);
+    });
+  },
+
+  // Inclou un participant a despeses anteriors a la seva arribada. Transacció perquè
+  // dues persones poden estar afegint membres diferents a la mateixa despesa alhora:
+  // es recalcula sempre sobre la versió actual, no sobre la que hi havia en pantalla.
+  addParticipantToExpenses: async (
+    tripId: string,
+    userId: string,
+    decisions: { expenseId: string; include: boolean; roster: string[] }[]
+  ): Promise<void> => {
+    const tripRef = getTripRef(tripId);
+
+    await runTransaction(db, async (transaction) => {
+      const tripSnap = await transaction.get(tripRef);
+      if (!tripSnap.exists()) throw new Error("ERRORS.TRIP_NOT_FOUND");
+
+      const { users } = tripSnap.data();
+      const target = users.find(u => u.id === userId && !u.isDeleted);
+      if (!target) throw new Error("ERRORS.USER_NOT_FOUND");
+
+      const expenseSnaps = await Promise.all(
+        decisions.map(({ expenseId }) => transaction.get(getExpenseRef(tripId, expenseId)))
+      );
+
+      let addedCount = 0;
+      expenseSnaps.forEach((snap, i) => {
+        if (!snap.exists()) return;
+        const expense = { ...snap.data(), id: snap.id } as Expense;
+        const roster = [...new Set([...(expense.roster || []), ...decisions[i].roster, userId])];
+
+        const shouldAdd = decisions[i].include
+          && !getParticipantIds(expense, users).has(userId)
+          && canAddParticipant(expense, users);
+        if (shouldAdd) addedCount++;
+
+        transaction.update(snap.ref, shouldAdd ? { ...addParticipant(expense, target, users), roster } : { roster });
+      });
+
+      if (addedCount === 0) return;
+      const log = createLogEntry(`ha afegit ${target.name} a ${addedCount === 1 ? '1 despesa' : `${addedCount} despeses`}`, 'update');
+      transaction.update(tripRef, { isSettled: false });
       transaction.set(doc(getLogsCol(tripId), log.id), log);
     });
   },

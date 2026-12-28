@@ -34,6 +34,9 @@ interface UseExpenseFormProps {
 
 export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseExpenseFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Qui hi havia en OBRIR el formulari: si algú s'uneix mentre s'omple, no ha de
+  // constar com a exclòs a propòsit.
+  const [initialRoster] = useState(() => users.map(u => u.id));
 
   // --- ESTAT INICIAL ---
   const initialAmount = initialData 
@@ -106,12 +109,21 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
               Object.entries(splitInputs[splitMode]).filter(([, v]) => parseSplitInput(v) > 0)
             );
 
+        const involved = positiveDetails ? Object.keys(positiveDetails) : formState.involved;
+
+        // En editar no donem per decidits els que encara falten: només s'hi sumen
+        // els que s'han inclòs. Les despeses antigues continuen sense `roster`.
+        const roster = initialData
+          ? initialData.roster && [...new Set([...initialData.roster, ...involved])]
+          : initialRoster;
+
         const rawData = {
           ...formState,
           id: initialData?.id,
           splitType: toSplitType(splitMode),
-          involved: positiveDetails ? Object.keys(positiveDetails) : formState.involved,
-          splitDetails: positiveDetails
+          involved,
+          splitDetails: positiveDetails,
+          roster
         };
 
         const validatedData = ExpenseSchema.parse(rawData);

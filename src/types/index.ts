@@ -61,6 +61,7 @@ export interface Expense {
   date: ISODateString;           
   splitType?: SplitType;  
   splitDetails?: Record<UserId, MoneyCents>; 
+  roster?: UserId[]; // Qui hi havia al grup quan es va decidir el repartiment (per detectar qui s'uneix després)
   receiptUrl?: string | null;
   originalAmount?: number; 
   originalCurrency?: CurrencyCode; 

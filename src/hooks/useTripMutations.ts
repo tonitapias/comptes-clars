@@ -11,6 +11,7 @@ import { LITERALS } from '../constants/literals';
 import { BUSINESS_RULES } from '../config/businessRules';
 import { TripService } from '../services/tripService';
 import { onLateWriteError, WriteOutcome } from '../utils/pendingWrites';
+import { getKnownRoster } from '../utils/expenseParticipants';
 
 // --- DICCIONARI DE FALLBACKS D'ERROR ---
 const LEAVE_ERRORS_FALLBACK: Record<string, string> = {
@@ -267,6 +268,27 @@ export function useTripMutations() {
     return true;
   }, [actions, showToast, t, notifySuccess, requireOnlineForCritical]);
 
+  const addParticipantToExpenses = useCallback(async (targetUserId: string, includeIds: string[], excludeIds: string[]) => {
+    if (!requireOnlineForCritical() || !tripData) return false;
+    const included = new Set(includeIds);
+    const affected = new Set([...includeIds, ...excludeIds]);
+    const decisions = expenses
+      .filter(e => affected.has(String(e.id)))
+      .map(e => ({
+        expenseId: String(e.id),
+        include: included.has(String(e.id)),
+        roster: getKnownRoster(e, expenses, tripData.users)
+      }));
+
+    const res = await actions.addParticipantToExpenses(targetUserId, decisions);
+    if (!res.success) {
+      showToast(res.error || t('ERRORS.UNEXPECTED', LITERALS.ERRORS.UNEXPECTED), 'error');
+      return false;
+    }
+    notifySuccess(t('ACTIONS.ADD_TO_EXPENSES_SUCCESS', LITERALS.ACTIONS.ADD_TO_EXPENSES_SUCCESS));
+    return true;
+  }, [actions, expenses, tripData, showToast, t, notifySuccess, requireOnlineForCritical]);
+
   const joinTrip = useCallback(async () => {
      if (!requireOnlineForCritical() || !currentUser) return;
      try {
@@ -298,8 +320,8 @@ export function useTripMutations() {
   }, [actions, navigate, showToast, t, tripData, currentUser, requireOnlineForCritical]); 
 
   const memoizedMutations = useMemo(() => ({
-    updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, joinTrip, deleteTrip
-  }), [updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, joinTrip, deleteTrip]);
+    updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, joinTrip, deleteTrip
+  }), [updateTripSettings, settleDebt, deleteExpense, deletePayment, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, joinTrip, deleteTrip]);
 
   return { toast, showToast, clearToast, mutations: memoizedMutations };
 }

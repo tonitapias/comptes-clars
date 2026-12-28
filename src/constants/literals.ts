@@ -11,6 +11,7 @@ export const LITERALS = {
     LEAVE_TRIP_ERROR: "Error al sortir del grup",
     REMOVE_MEMBER_SUCCESS: "Participant eliminat del grup",
     UPDATE_HEADCOUNT_SUCCESS: "Nombre de persones actualitzat",
+    ADD_TO_EXPENSES_SUCCESS: "Despeses actualitzades",
     JOIN_TRIP_SUCCESS: "T'has unit al grup!",
     JOIN_TRIP_ERROR: "Error al unir-se",
     DELETE_TRIP_SUCCESS: "Viatge eliminat correctament",

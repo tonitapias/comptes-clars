@@ -88,6 +88,9 @@ export function useTripActions(tripId: string | undefined) {
       execute(() => TripService.removeMember(tripId!, targetUserId)),
 
     updateHeadcount: (targetUserId: string, headcount: number) =>
-      execute(() => TripService.updateTripUserHeadcount(tripId!, targetUserId, headcount))
+      execute(() => TripService.updateTripUserHeadcount(tripId!, targetUserId, headcount)),
+
+    addParticipantToExpenses: (targetUserId: string, decisions: Parameters<typeof TripService.addParticipantToExpenses>[2]) =>
+      execute(() => TripService.addParticipantToExpenses(tripId!, targetUserId, decisions))
   };
 }

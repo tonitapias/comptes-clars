@@ -1,5 +1,5 @@
 // src/pages/TripPage.tsx
-import { useEffect, useRef } from 'react'; 
+import { useEffect, useMemo, useRef } from 'react'; 
 import { useParams } from 'react-router-dom';
 import { Plus, Loader2, AlertTriangle, UserPlus, Wallet, Receipt, CheckCircle2 } from 'lucide-react'; 
 import { User } from 'firebase/auth';
@@ -11,6 +11,7 @@ import ExpensesList from '../components/trip/ExpensesList';
 import BalancesView from '../components/trip/BalancesView';
 import SettlementsView from '../components/trip/SettlementsView';
 import TripModals from '../components/trip/TripModals'; 
+import MissingParticipantsNotice from '../components/trip/MissingParticipantsNotice';
 
 import { TripProvider, useTripMeta, useTripExpenses } from '../context/TripContext'; 
 import { useTripCalculations } from '../hooks/useTripCalculations';
@@ -18,6 +19,7 @@ import { useTripModals } from '../hooks/useTripModals';
 import { useTripFilters } from '../hooks/useTripFilters';
 import { useTripMutations } from '../hooks/useTripMutations';
 import { CURRENCIES } from '../utils/constants';
+import { findMissingParticipants } from '../utils/expenseParticipants';
 import { CategoryId, unbrand } from '../types';
 
 interface TripPageProps {
@@ -53,6 +55,12 @@ function TripView() {
     tripData?.payments || [], // <--- AFEGIT PERQUÈ ELS CÀLCULS RECONEGUIN LES LIQUIDACIONS
     filters.searchQuery, 
     filters.filterCategory
+  );
+
+  // Només un membre pot editar despeses: a un convidat l'avís no li serviria.
+  const missingParticipants = useMemo(
+    () => (isMember && tripData ? findMissingParticipants(expenses, tripData.users) : []),
+    [isMember, tripData, expenses]
   );
 
   const wasOffline = useRef(isOffline);
@@ -116,11 +124,14 @@ function TripView() {
     }
 
     return (
+      <>
+      <MissingParticipantsNotice missing={missingParticipants} onReview={modals.setMissingUserId} />
       <ExpensesList 
         expenses={filteredExpenses} searchQuery={filters.searchQuery} setSearchQuery={filters.setSearchQuery} 
         filterCategory={filters.filterCategory} setFilterCategory={filters.setFilterCategory} 
         onEdit={modals.openExpenseModal} isSearching={isSearching} 
       />
+      </>
     );
   };
 
@@ -199,7 +210,7 @@ function TripView() {
         <Plus size={32} strokeWidth={2.5} className="group-hover:rotate-90 transition-transform duration-500" />
       </button>
       
-      <TripModals modals={modals} mutations={mutations} showToast={showToast} />
+      <TripModals modals={modals} mutations={mutations} missingParticipants={missingParticipants} showToast={showToast} />
     </div>
   );
 }

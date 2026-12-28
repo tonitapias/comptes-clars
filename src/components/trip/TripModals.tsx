@@ -8,6 +8,7 @@ import { ToastType } from '../Toast';
 import { LITERALS } from '../../constants/literals';
 import { PaymentMethodId } from '../../types';
 import { getSelectableUsers } from '../../utils/participants';
+import { MissingParticipant } from '../../utils/expenseParticipants';
 
 // Carregues asíncrones optimitzades
 const ExpenseModal = React.lazy(() => import('../modals/ExpenseModal'));
@@ -15,6 +16,7 @@ const GroupModal = React.lazy(() => import('../modals/GroupModal'));
 const ActivityModal = React.lazy(() => import('../modals/ActivityModal'));
 const TripSettingsModal = React.lazy(() => import('./modals/TripSettingsModal'));
 const TripSettleModal = React.lazy(() => import('./modals/TripSettleModal'));
+const AddToExpensesModal = React.lazy(() => import('./modals/AddToExpensesModal'));
 const ConfirmActionModal = React.lazy(() => import('../modals/ConfirmActionModal'));
 
 const LazyModal = ({ isOpen, children }: { isOpen: boolean, children: React.ReactNode }) => {
@@ -34,10 +36,11 @@ const LazyModal = ({ isOpen, children }: { isOpen: boolean, children: React.Reac
 interface TripModalsProps {
   modals: ReturnType<typeof useTripModals>;
   mutations: ReturnType<typeof useTripMutations>['mutations'];
+  missingParticipants: MissingParticipant[];
   showToast: (msg: string, type?: ToastType) => void;
 }
 
-const TripModals = React.memo(function TripModals({ modals, mutations, showToast }: TripModalsProps) {
+const TripModals = React.memo(function TripModals({ modals, mutations, missingParticipants, showToast }: TripModalsProps) {
   const { trigger } = useHapticFeedback();
   const { tripData } = useTripMeta();
   const { expenses } = useTripExpenses();
@@ -46,11 +49,12 @@ const TripModals = React.memo(function TripModals({ modals, mutations, showToast
     confirmAction, closeConfirmAction, closeExpenseModal, 
     settleModalData, setSettleModalData,
     editingExpense, isExpenseModalOpen, expenseModalSession, isGroupModalOpen, setGroupModalOpen, groupModalTab,
-    isActivityOpen, setActivityOpen, isSettingsOpen, setSettingsOpen, openConfirmAction
+    isActivityOpen, setActivityOpen, isSettingsOpen, setSettingsOpen, openConfirmAction,
+    missingUserId, setMissingUserId
   } = modals;
 
   // [FASE 2 FIX]: Afegim deletePayment a la desestructuració
-  const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, updateHeadcount, deleteTrip } = mutations;
+  const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, deleteTrip } = mutations;
 
   const canChangeCurrency = useMemo(() => expenses?.length === 0, [expenses?.length]);
   
@@ -125,6 +129,18 @@ const TripModals = React.memo(function TripModals({ modals, mutations, showToast
         <TripSettleModal isOpen={!!settleModalData} onClose={() => setSettleModalData(null)} settlement={settleModalData} onConfirm={handleSettleConfirm} />
       </LazyModal>
       
+      <LazyModal isOpen={!!missingUserId}>
+        <AddToExpensesModal
+          key={missingUserId}
+          isOpen={!!missingUserId}
+          onClose={() => setMissingUserId(null)}
+          missing={missingParticipants.find(m => m.user.id === missingUserId)}
+          users={tripData.users}
+          currency={tripData.currency}
+          onConfirm={addParticipantToExpenses}
+        />
+      </LazyModal>
+
       <LazyModal isOpen={!!confirmAction}>
         <ConfirmActionModal
           isOpen={!!confirmAction}

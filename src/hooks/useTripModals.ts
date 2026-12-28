@@ -70,6 +70,9 @@ export function useTripModals() {
 
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
 
+  // Participant que s'està afegint a despeses anteriors a la seva arribada
+  const [missingUserId, setMissingUserId] = useState<string | null>(null);
+
   // --- Helpers d'Obertura/Tancament ---
   
   const openExpenseModal = (expense: Expense | null = null) => {
@@ -114,6 +117,9 @@ export function useTripModals() {
   // 6. Confirmació / Alerta
   useModalBackHandler(!!confirmAction, closeConfirmAction);
 
+  // 7. Afegir participant a despeses
+  useModalBackHandler(!!missingUserId, () => setMissingUserId(null));
+
   return {
     // Estats exposats
     isSettingsOpen, setSettingsOpen,
@@ -122,6 +128,7 @@ export function useTripModals() {
     settleModalData, setSettleModalData,
     isGroupModalOpen, groupModalTab,
     confirmAction,
+    missingUserId, setMissingUserId,
 
     // Helpers exposats
     openExpenseModal, closeExpenseModal,
