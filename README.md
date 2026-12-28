@@ -23,7 +23,7 @@
 * **💳 Liquidació de Deutes:** Marca un deute com a pagat (efectiu, Bizum, transferència o targeta) i mantén l'historial de totes les liquidacions, amb opció d'anul·lar-les.
 * **📝 Registre d'Activitat:** Cada acció del grup (despesa afegida, editada o esborrada, algú que s'hi uneix, un deute liquidat...) queda enregistrada amb qui i quan.
 * **📄 Exportació de Dades:** Genera un informe PDF del viatge, o descarrega'n una còpia de seguretat completa en JSON.
-* **📱 PWA Instal·lable:** Funciona com una app nativa al mòbil, amb suport *offline* (les dades es desen localment i se sincronitzen quan torna la connexió).
+* **📱 PWA Instal·lable:** Funciona com una app nativa al mòbil, amb suport *offline* (les dades es desen localment i se sincronitzen quan torna la connexió). El que encara no ha arribat al servidor es marca com a «Pendent d'enviar».
 * **🔐 Autenticació:** Entra amb Google o amb correu i contrasenya. Pots afegir participants que encara no tenen compte (queden com a "convidats"); més endavant poden reclamar el seu perfil vinculant-hi el seu propi compte.
 * **✨ Detalls d'Experiència:** Feedback hàptic, animacions natives i algun *Easter Egg* interactiu amagat per l'app.
 

@@ -1,9 +1,10 @@
 // src/hooks/useTripData.ts
 import { useReducer, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { doc, collection, onSnapshot, FirestoreError, query, orderBy, limit } from 'firebase/firestore'; 
+import { doc, collection, onSnapshot, FirestoreError, query, orderBy, limit, QueryDocumentSnapshot } from 'firebase/firestore'; 
 import { db } from '../config/firebase';
 import { DB_PATHS } from '../config/dbPaths';
 import { TripData, Expense, Payment, LogEntry } from '../types';
+import { getPendingIds } from '../utils/pendingWrites';
 
 const deduplicate = <T extends { id: string }>(arr1: T[], arr2: T[]): T[] => {
   const map = new Map<string, T>();
@@ -24,12 +25,32 @@ const subscribeToOnlineStatus = (callback: () => void) => {
   };
 };
 
+/**
+ * Escolta una col·lecció sabent també quins documents encara no ha confirmat el
+ * servidor. Quan només canvia això, no es tornen a emetre les dades: refaria tots
+ * els càlculs i tornaria la llista al principi a cada confirmació.
+ */
+const subscribeWithPending = (
+  path: string,
+  onData: (docs: QueryDocumentSnapshot[]) => void,
+  onPending: (docs: QueryDocumentSnapshot[]) => void
+) => {
+  let isFirst = true;
+  return onSnapshot(collection(db, path), { includeMetadataChanges: true }, (snapshot) => {
+    onPending(snapshot.docs);
+    if (isFirst || snapshot.docChanges().length > 0) onData(snapshot.docs);
+    isFirst = false;
+  });
+};
+
 // --- 1. DEFINICIÓ DE L'ESTAT ---
 interface TripDataState {
   rawTripData: TripData | null;
   expenses: Expense[];
   subPayments: Payment[];
   subLogs: LogEntry[];
+  pendingExpenseIds: ReadonlySet<string>;
+  pendingPaymentIds: ReadonlySet<string>;
   error: string | null;
   loadStatus: {
     trip: boolean;
@@ -43,6 +64,8 @@ const initialState: TripDataState = {
   expenses: [],
   subPayments: [],
   subLogs: [],
+  pendingExpenseIds: new Set(),
+  pendingPaymentIds: new Set(),
   error: null,
   loadStatus: { trip: false, expenses: false, payments: false }
 };
@@ -55,6 +78,7 @@ type TripDataAction =
   | { type: 'TRIP_ERROR'; payload: string }
   | { type: 'EXPENSES_SUCCESS'; payload: Expense[] }
   | { type: 'PAYMENTS_SUCCESS'; payload: Payment[] }
+  | { type: 'PENDING_CHANGED'; key: 'pendingExpenseIds' | 'pendingPaymentIds'; docs: QueryDocumentSnapshot[] }
   | { type: 'LOGS_SUCCESS'; payload: LogEntry[] };
 
 // --- 3. EL REDUCER (Lògica pura i predictible) ---
@@ -89,6 +113,10 @@ function tripDataReducer(state: TripDataState, action: TripDataAction): TripData
         subPayments: action.payload,
         loadStatus: { ...state.loadStatus, payments: true }
       };
+    case 'PENDING_CHANGED': {
+      const ids = getPendingIds(action.docs, state[action.key]);
+      return ids === state[action.key] ? state : { ...state, [action.key]: ids };
+    }
     case 'LOGS_SUCCESS':
       return {
         ...state,
@@ -129,18 +157,20 @@ export function useTripData(tripId: string | undefined) {
       }
     );
 
-    const unsubExpenses = onSnapshot(collection(db, DB_PATHS.getExpensesCollectionPath(tripId)), 
-      (snapshot) => {
-        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Expense[];
+    const unsubExpenses = subscribeWithPending(DB_PATHS.getExpensesCollectionPath(tripId),
+      (docs) => {
+        const data = docs.map(doc => ({ id: doc.id, ...doc.data() })) as Expense[];
         dispatch({ type: 'EXPENSES_SUCCESS', payload: data });
-      }
+      },
+      (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingExpenseIds', docs })
     );
 
-    const unsubPayments = onSnapshot(collection(db, DB_PATHS.getPaymentsCollectionPath(tripId)), 
-      (snapshot) => {
-        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payment[];
+    const unsubPayments = subscribeWithPending(DB_PATHS.getPaymentsCollectionPath(tripId),
+      (docs) => {
+        const data = docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payment[];
         dispatch({ type: 'PAYMENTS_SUCCESS', payload: data });
-      }
+      },
+      (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingPaymentIds', docs })
     );
 
     // [FASE 2 FIX]: Optimitització crítica de lectures. Només ens subscrivim als últims 50 logs.
@@ -176,9 +206,15 @@ export function useTripData(tripId: string | undefined) {
     };
   }, [state.rawTripData, state.subPayments, state.subLogs]);
 
+  const pendingIds = useMemo<ReadonlySet<string>>(
+    () => new Set([...state.pendingExpenseIds, ...state.pendingPaymentIds]),
+    [state.pendingExpenseIds, state.pendingPaymentIds]
+  );
+
   return { 
     tripData, 
     expenses: state.expenses, 
+    pendingIds,
     loading, 
     error: state.error, 
     isOffline 

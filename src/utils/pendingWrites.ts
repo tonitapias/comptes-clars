@@ -24,6 +24,21 @@ export const onLateWriteError = (listener: LateErrorListener): (() => void) => {
   return () => { lateErrorListeners.delete(listener); };
 };
 
+interface SyncableDoc {
+  id: string;
+  metadata: { hasPendingWrites: boolean };
+}
+
+/**
+ * Documents amb canvis que el servidor encara no ha confirmat. Retorna el conjunt
+ * anterior si no ha canviat, per no provocar re-renders.
+ */
+export const getPendingIds = (docs: SyncableDoc[], previous: ReadonlySet<string>): ReadonlySet<string> => {
+  const ids = docs.filter(d => d.metadata.hasPendingWrites).map(d => d.id);
+  const isUnchanged = ids.length === previous.size && ids.every(id => previous.has(id));
+  return isUnchanged ? previous : new Set(ids);
+};
+
 const isBrowserOnline = (): boolean =>
   typeof navigator === 'undefined' || navigator.onLine !== false;
 

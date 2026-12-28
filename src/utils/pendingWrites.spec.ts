@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { onLateWriteError, waitForSync } from './pendingWrites';
+import { getPendingIds, onLateWriteError, waitForSync } from './pendingWrites';
 
 const deferred = () => {
   let resolve!: () => void;
@@ -40,5 +40,23 @@ describe('waitForSync', () => {
     second.reject(error);
     await new Promise(r => setTimeout(r, 5));
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('getPendingIds', () => {
+  const doc = (id: string, hasPendingWrites: boolean) => ({ id, metadata: { hasPendingWrites } });
+
+  it('només inclou el que el servidor encara no ha confirmat', () => {
+    expect([...getPendingIds([doc('a', true), doc('b', false), doc('c', true)], new Set())]).toEqual(['a', 'c']);
+  });
+
+  it('retorna el mateix conjunt si no ha canviat res', () => {
+    const previous = new Set(['a']);
+    expect(getPendingIds([doc('a', true), doc('b', false)], previous)).toBe(previous);
+  });
+
+  it('detecta un canvi encara que el nombre de pendents sigui el mateix', () => {
+    expect([...getPendingIds([doc('a', false), doc('b', true)], new Set(['a']))]).toEqual(['b']);
+    expect(getPendingIds([doc('a', false)], new Set(['a'])).size).toBe(0);
   });
 });

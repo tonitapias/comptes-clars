@@ -69,6 +69,7 @@ export const LITERALS = {
   COMMON: {
     UNKNOWN_USER: "?",
     OFFLINE_PENDING: "(Desat localment)",
+    PENDING_SYNC: "Pendent d'enviar",
     LOADING_SESSION: "Carregant la teva sessió...", 
   }
 } as const;

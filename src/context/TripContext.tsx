@@ -20,6 +20,7 @@ interface TripMetaState {
 
 interface TripExpensesState {
   expenses: Expense[];
+  pendingIds: ReadonlySet<string>; // Despeses i liquidacions que el servidor encara no ha confirmat
 }
 
 type TripDispatch = ReturnType<typeof useTripActions>;
@@ -42,7 +43,7 @@ const TripMigrator = React.memo(({ tripId, tripData }: { tripId: string | undefi
 });
 
 export function TripProvider({ children, tripId, currentUser }: TripProviderProps) {
-  const { tripData, expenses, loading, error, isOffline } = useTripData(tripId);
+  const { tripData, expenses, pendingIds, loading, error, isOffline } = useTripData(tripId);
   const actions = useTripActions(tripId);
   
   const isMember = useMemo(() => {
@@ -56,8 +57,8 @@ export function TripProvider({ children, tripId, currentUser }: TripProviderProp
 
   // [FASE 2 FIX]: Dades de despeses (muten sovint quan s'afegeix/edita/esborra)
   const expensesValue = useMemo<TripExpensesState>(() => ({
-    expenses
-  }), [expenses]);
+    expenses, pendingIds
+  }), [expenses, pendingIds]);
 
   const dispatchValue = useMemo<TripDispatch>(() => actions, [actions]);
 

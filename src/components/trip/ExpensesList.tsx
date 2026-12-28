@@ -5,7 +5,8 @@ import { CATEGORIES } from '../../utils/constants';
 import { Expense, CategoryId, TripUser, Currency, } from '../../types';
 import { formatCurrency, formatDateDisplay, isSameCalendarDay } from '../../utils/formatters';
 import { describeSplit, hasSameSplit } from '../../utils/expenseParticipants';
-import { useTripMeta } from '../../context/TripContext'; 
+import PendingBadge from './PendingBadge';
+import { useTripExpenses, useTripMeta } from '../../context/TripContext'; 
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
 
 interface ExpensesListProps {
@@ -45,6 +46,7 @@ interface MemoizedExpenseItemProps {
   category: typeof CATEGORIES[0];
   colorBase: string;
   isTransfer: boolean;
+  isPending: boolean;
   currency: Currency;
   onEdit: (e: Expense | null) => void;
   trigger: (type: string) => void;
@@ -65,6 +67,7 @@ const arePropsEqual = (prev: MemoizedExpenseItemProps, next: MemoizedExpenseItem
     prev.payerName === next.payerName &&
     prev.involvedName === next.involvedName &&
     prev.splitLabel === next.splitLabel &&
+    prev.isPending === next.isPending &&
     prev.currency.code === next.currency.code
   );
 };
@@ -80,6 +83,7 @@ const MemoizedExpenseItem = React.memo(({
   category,
   colorBase,
   isTransfer,
+  isPending,
   currency,
   onEdit,
   trigger
@@ -147,6 +151,7 @@ const MemoizedExpenseItem = React.memo(({
                           </span>
                       </div>
                   </div>
+                  {isPending && <PendingBadge />}
               </div>
           </button>
       </li>
@@ -164,6 +169,7 @@ export default function ExpensesList({
   isSearching
 }: ExpensesListProps) {
   const { tripData } = useTripMeta(); 
+  const { pendingIds } = useTripExpenses();
   const { trigger } = useHapticFeedback();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const observerTarget = useRef<HTMLDivElement>(null);
@@ -349,6 +355,7 @@ const mergedExpenses = useMemo(() => {
                           category={category}
                           colorBase={colorBase}
                           isTransfer={isTransfer}
+                          isPending={pendingIds.has(String(expense.id))}
                           currency={currency}
                           onEdit={onEdit}
                           trigger={trigger as (type: string) => void}
