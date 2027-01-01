@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canUnlinkAccount, claimGuest, findUserByAccount, getGuests, getOwnerUid, hasMovements, isNameTaken, unlinkAccount } from './guests';
+import { canUnlinkAccount, claimGuest, findUserByAccount, getDefaultPayerId, getGuests, getOwnerUid, hasMovements, isNameTaken, unlinkAccount } from './guests';
 import { calculateBalances } from '../services/billingService';
 import { Expense, Payment, TripUser, toCents } from '../types';
 
@@ -66,6 +66,18 @@ describe('unlinkAccount', () => {
     expect(findUserByAccount(result, 'uid-pere')).toBeUndefined();
     expect(getGuests(result).map(u => u.id)).toEqual(['pere', 'anna']);
     expect(result[1]).toMatchObject({ name: 'Pere', headcount: 2 });
+  });
+});
+
+describe('getDefaultPayerId', () => {
+  it('proposa qui apunta la despesa, encara que no sigui el primer de la llista', () => {
+    expect(getDefaultPayerId([pere, { ...anna, linkedUid: 'uid-anna' }, toni], 'uid-toni')).toBe('toni');
+  });
+
+  it('si no surt a la llista o no hi ha sessió, proposa el primer', () => {
+    expect(getDefaultPayerId([pere, toni], 'uid-altre')).toBe('pere');
+    expect(getDefaultPayerId([pere, toni], undefined)).toBe('pere');
+    expect(getDefaultPayerId([], 'uid-toni')).toBe('');
   });
 });
 

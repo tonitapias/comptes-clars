@@ -13,7 +13,8 @@ import { formatHeadcount, getHeadcount } from '../../utils/participants';
 import { LITERALS } from '../../constants/literals';
 import { ToastType } from '../Toast';
 import { useExpenseForm } from '../../hooks/useExpenseForm';
-import { useTripDispatch } from '../../context/TripContext'; // <-- CANVI
+import { useTripDispatch, useTripMeta } from '../../context/TripContext'; // <-- CANVI
+import { getDefaultPayerId } from '../../utils/guests';
 import { formatMoney } from '../../utils/formatters';
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
 
@@ -74,6 +75,7 @@ interface ExpenseModalProps {
 
 export default function ExpenseModal({ isOpen, onClose, initialData, users, currency, onDelete, showToast }: ExpenseModalProps) {
   const actions = useTripDispatch(); // <-- CANVI
+  const { currentUser } = useTripMeta();
   const { trigger } = useHapticFeedback();
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -81,6 +83,7 @@ export default function ExpenseModal({ isOpen, onClose, initialData, users, curr
     initialData: initialData || null, 
     users, 
     currency,
+    defaultPayerId: getDefaultPayerId(users, currentUser?.uid),
     showToast, // [RISC ZERO]: Passem la funció al hook perquè pugui llançar el Toast taronja o d'error de validació elegant
     onSubmit: async (data) => {
       try {

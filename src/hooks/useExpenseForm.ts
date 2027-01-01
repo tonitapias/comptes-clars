@@ -28,11 +28,12 @@ interface UseExpenseFormProps {
   initialData: Expense | null;
   users: TripUser[];
   currency: Currency; 
+  defaultPayerId: string;
   onSubmit: (data: ExpenseFormData) => Promise<void>;
   showToast?: (msg: string, type: ToastType) => void;
 }
 
-export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseExpenseFormProps) {
+export function useExpenseForm({ initialData, users, defaultPayerId, onSubmit, showToast }: UseExpenseFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Qui hi havia en OBRIR el formulari: si algú s'uneix mentre s'omple, no ha de
   // constar com a exclòs a propòsit.
@@ -46,7 +47,7 @@ export function useExpenseForm({ initialData, users, onSubmit, showToast }: UseE
   const [formState, setFormState] = useState<ExpenseFormState>(() => ({
     title: initialData?.title || '',
     amount: initialAmount,
-    payer: initialData?.payer || (users[0]?.id || ''),
+    payer: initialData?.payer || defaultPayerId,
     category: initialData?.category || CATEGORIES[0].id,
     date: initialData?.date || new Date().toISOString().split('T')[0],
     splitMode: getInitialSplitMode(initialData, users),

@@ -12,6 +12,10 @@ export const getGuests = (users: TripUser[]): TripUser[] =>
 export const findUserByAccount = (users: TripUser[], uid: string): TripUser | undefined =>
   users.find(u => u.linkedUid === uid);
 
+/** Pagador que proposa una despesa nova: qui l'apunta o, si no surt a la llista, el primer. */
+export const getDefaultPayerId = (users: TripUser[], uid: string | undefined): UserId =>
+  ((uid && findUserByAccount(users, uid)) || users[0])?.id ?? '';
+
 /** Compte de qui ha creat el grup (els grups antics no tenen `ownerId`), com a les regles. */
 export const getOwnerUid = (trip: Pick<TripData, 'ownerId' | 'memberUids'>): string | undefined =>
   trip.ownerId ?? trip.memberUids?.[0];
