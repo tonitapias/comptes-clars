@@ -18,10 +18,12 @@ Aplicació web per repartir les despeses d'un viatge, un sopar o qualsevol grup:
 
 ## Com s'utilitza
 
-1. **Crea un grup.** Comença en euros; mentre no hi hagi despeses, als ajustos pots triar USD, GBP, JPY o MXN.
+1. **Registra't i crea un grup.** Comença en euros; mentre no hi hagi despeses, als ajustos pots triar USD, GBP, JPY o MXN.
 2. **Convida la gent** amb un enllaç, un codi QR o el codi del grup. Qui tingui el codi hi pot entrar, així que comparteix-lo només amb qui toqui.
 3. **Apunta les despeses** a mesura que surtin.
 4. **Obre «Saldar»** per veure els pagaments pendents i marca'ls quan estiguin fets.
+
+A [Com funciona](https://comptes-clars.vercel.app/com-funciona) hi ha un exemple de principi a fi i les preguntes més habituals. Es pot veure sense compte.
 
 ## Què pot fer
 
@@ -109,7 +111,7 @@ src/
 ├── constants/    # Textos de la interfície
 ├── context/      # Sessió i grup obert
 ├── hooks/        # Lectura en temps real, accions i formularis
-├── pages/        # Portada i inici, grup i privacitat
+├── pages/        # Portada i inici, grup, com funciona i privacitat
 ├── services/     # Motor de càlcul i escriptures a Firestore
 ├── types/        # Tipus de dades
 └── utils/        # Repartiment, convidats, validació, formats i PDF

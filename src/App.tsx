@@ -15,6 +15,7 @@ import { loadChunk } from './utils/loadChunk';
 // [MILLORA RISC ZERO]: Importacions dinàmiques (Lazy Loading)
 const LandingPage = lazy(() => loadChunk(() => import('./pages/LandingPage')));
 const TripPage = lazy(() => loadChunk(() => import('./pages/TripPage')));
+const HowItWorksPage = lazy(() => loadChunk(() => import('./pages/HowItWorksPage')));
 const PrivacyPage = lazy(() => loadChunk(() => import('./pages/PrivacyPage')));
 
 // [MILLORA RISC ZERO]: Hem extret LoadingScreen FORA del component App.
@@ -47,6 +48,7 @@ function App() {
             <Suspense fallback={<LoadingScreen />}>
               <Routes>
                 <Route path="/" element={<LandingPage user={user} />} />
+                <Route path="/com-funciona" element={<HowItWorksPage />} />
                 <Route path="/privacitat" element={<PrivacyPage />} />
                 <Route 
                   path="/trip/:tripId" 

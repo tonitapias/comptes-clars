@@ -1,5 +1,6 @@
 // src/components/landing/Welcome.tsx
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import ThemeToggle from '../ThemeToggle';
 import Brand from './Brand';
 import WelcomeExample from './WelcomeExample';
@@ -48,9 +49,12 @@ export default function Welcome({ onCreateGroup, onSignIn, onJoin }: WelcomeProp
                 Apunta les despeses, reparteix-les com calgui i sàpigues en tot moment <span className="whitespace-nowrap">qui deu què a qui.</span>
               </p>
 
-              <button type="button" onClick={onCreateGroup} className={`mt-7 lg:mt-9 h-14 lg:h-16 px-8 lg:px-10 w-full sm:w-auto sm:self-start rounded-full bg-cacau text-clar dark:bg-clar dark:text-cacau font-bold text-lg transition-transform active:scale-[0.98] hover:bg-cacau-dark dark:hover:bg-white ${focusRing}`}>
-                Crea un grup
-              </button>
+              <div className="mt-7 lg:mt-9 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <button type="button" onClick={onCreateGroup} className={`h-14 lg:h-16 px-8 lg:px-10 w-full sm:w-auto sm:self-start rounded-full bg-cacau text-clar dark:bg-clar dark:text-cacau font-bold text-lg transition-transform active:scale-[0.98] hover:bg-cacau-dark dark:hover:bg-white ${focusRing}`}>
+                  Crea un grup
+                </button>
+                <Link to="/com-funciona" className={`h-11 px-1 mx-auto sm:mx-0 flex items-center rounded-lg font-bold underline underline-offset-4 decoration-2 decoration-primary dark:decoration-clar/50 hover:decoration-current ${focusRing}`}>Com funciona</Link>
+              </div>
 
               <form onSubmit={handleSubmit} className="mt-9 md:mt-auto md:pt-9 max-w-sm">
                 <label htmlFor="welcome-code" className="block font-bold">T'han passat el codi d'un grup?</label>

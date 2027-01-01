@@ -17,9 +17,10 @@ export function Footer() {
         <p className={`text-[10px] font-mono ${muted}`}>
           v{pkg.version} • © {currentYear}
         </p>
-        <Link to="/privacitat" className={`text-xs font-medium underline p-1 ${muted} hover:text-cacau dark:hover:text-clar`}>
-          Privacitat
-        </Link>
+        <p className="flex gap-3">
+          <Link to="/com-funciona" className={`text-xs font-medium underline p-1 ${muted} hover:text-cacau dark:hover:text-clar`}>Com funciona</Link>
+          <Link to="/privacitat" className={`text-xs font-medium underline p-1 ${muted} hover:text-cacau dark:hover:text-clar`}>Privacitat</Link>
+        </p>
       </div>
     </footer>
   );

@@ -1,7 +1,7 @@
 // src/pages/TripPage.tsx
 import { useEffect, useMemo, useRef } from 'react'; 
-import { useParams } from 'react-router-dom';
-import { Plus, Loader2, Receipt, ChartPie, CircleCheck } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Plus, Check, Loader2, Share2, Receipt, ChartPie, CircleCheck } from 'lucide-react';
 import { User } from 'firebase/auth';
 
 import Button from '../components/Button';
@@ -21,6 +21,8 @@ import { useTripModals } from '../hooks/useTripModals';
 import { useTripFilters } from '../hooks/useTripFilters';
 import { useTripMutations } from '../hooks/useTripMutations';
 import { CURRENCIES } from '../utils/constants';
+import { getActiveUsers } from '../utils/participants';
+import { focusRing, muted } from '../components/styles';
 import { findMissingParticipants } from '../utils/expenseParticipants';
 import { loadChunk } from '../utils/loadChunk';
 import { CategoryId, unbrand } from '../types';
@@ -119,15 +121,30 @@ function TripView() {
   };
 
   const renderExpenses = () => {
+    const people = getActiveUsers(tripData?.users || []).length;
+    const hasCompany = people > 1;
     const isEmptyState = expenses.length === 0 && !filters.searchQuery && filters.filterCategory === 'all';
     
     if (isEmptyState) {
       return (
-        <div className="mt-4 py-16 px-6 text-center rounded-[1.75rem] border-2 border-dashed border-cacau/25 dark:border-clar/25">
-            <h2 className="font-display font-medium text-2xl tracking-tight">Comencem?</h2>
-            <p className="mt-3 mb-7 max-w-xs mx-auto">Afegeix la primera despesa i oblida't dels càlculs.</p>
-            <Button onClick={handleAddExpense} icon={Plus} className="h-14 px-7 mx-auto">Afegir despesa</Button>
-        </div>
+        <section className="mt-4">
+          <h2 className="font-display font-bold text-2xl tracking-[-0.03em]">Comencem?</h2>
+          <ol className="mt-4 space-y-3">
+            {[
+              { title: hasCompany ? `Ja sou ${people}` : 'Convida la gent', text: hasCompany ? 'Pots afegir més gent quan vulguis.' : "Passa'ls l'enllaç, el QR o el codi, o afegeix-los només amb el nom.", label: 'Convidar', icon: Share2, onClick: handleOpenShare, isDone: hasCompany, isNext: !hasCompany },
+              { title: 'Apunta la primera despesa', text: "Qui l'ha pagada i entre qui es reparteix.", label: 'Afegir despesa', icon: Plus, onClick: handleAddExpense, isDone: false, isNext: hasCompany }
+            ].map((step, i) => (
+              <li key={step.label} className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-5 rounded-[1.5rem] bg-white dark:bg-cacau">
+                <div className="flex-1 flex items-center gap-4">
+                  <span aria-hidden="true" className={`w-11 h-11 shrink-0 flex items-center justify-center rounded-full font-display font-bold text-lg ${step.isDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-clar dark:bg-cacau-dark'}`}>{step.isDone ? <Check size={22} strokeWidth={3} /> : i + 1}</span>
+                  <p><span className="block font-bold text-lg leading-snug">{step.title}</span><span className={muted}>{step.text}</span></p>
+                </div>
+                <Button variant={step.isNext ? 'primary' : 'secondary'} icon={step.icon} onClick={step.onClick} className="h-12 px-5 self-start ml-[3.75rem] sm:self-auto sm:ml-0 sm:w-48">{step.label}</Button>
+              </li>
+            ))}
+          </ol>
+          <Link to="/com-funciona" className={`mt-4 h-11 px-1 inline-flex items-center rounded-lg font-bold underline underline-offset-4 decoration-2 decoration-primary dark:decoration-clar/50 hover:decoration-current ${focusRing}`}>Mira com funciona</Link>
+        </section>
       );
     }
 
