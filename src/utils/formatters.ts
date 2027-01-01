@@ -93,7 +93,7 @@ export const isSameCalendarDay = (isoDate: string, reference: Date): boolean => 
     && d.getDate() === reference.getDate();
 };
 
-const PAYMENT_METHOD_LABELS: Partial<Record<PaymentMethodId, string>> = { bizum: 'Bizum', transfer: 'Transferència', card: 'Targeta' };
+const PAYMENT_METHOD_LABELS: Partial<Record<PaymentMethodId, string>> = { bizum: 'Bizum', transfer: 'Transferència', card: 'Altres' };
 
 /** Com s'ha pagat una liquidació. */
 export const getPaymentMethodLabel = (method: PaymentMethodId): string => PAYMENT_METHOD_LABELS[method] ?? 'Efectiu';

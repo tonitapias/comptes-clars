@@ -262,7 +262,7 @@ export const TripService = {
             case 'manual': return 'en efectiu';
             case 'bizum': return 'per Bizum';
             case 'transfer': return 'per transferència bancària';
-            case 'card': return 'amb targeta';
+            case 'card': return 'per altres mitjans';
             default: return `via ${m}`;
         }
     };
