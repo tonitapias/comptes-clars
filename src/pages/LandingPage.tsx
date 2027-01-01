@@ -17,6 +17,7 @@ import Button from '../components/Button';
 import { useToast } from '../components/Toast';
 
 // COMPONENTS
+import Welcome from '../components/landing/Welcome';
 import TripCard from '../components/landing/TripCard';
 import AuthForm from '../components/auth/AuthForm';
 import JoinIdentityModal from '../components/modals/JoinIdentityModal';
@@ -121,12 +122,21 @@ export default function LandingPage({ user }: LandingPageProps) {
     }
   }, [user, inviteCode, join]);
 
-  // Aquest formulari només es renderitza per a un usuari NO autenticat (vegeu més avall):
-  // desar la intenció d'unir-se i obrir l'accés és l'única cosa que pot fer aquí.
-  const handleJoinManual = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim()) return;
-    setSearchParams({ join: inputValue.trim() });
+  // Portada: encara no hi ha sessió. Només es desa què volia fer i s'obre l'accés;
+  // en entrar, es continua des d'aquí.
+  const handleWelcomeCreate = () => {
+    setActionState('creating');
+    setIsAuthModalOpen(true);
+  };
+
+  const handleWelcomeSignIn = () => {
+    setActionState('idle');
+    setIsAuthModalOpen(true);
+  };
+
+  const handleWelcomeJoin = (code: string) => {
+    setActionState('idle');
+    setSearchParams({ join: code });
     setIsAuthModalOpen(true);
   };
 
@@ -239,10 +249,13 @@ export default function LandingPage({ user }: LandingPageProps) {
   if (isJoining) return <div className="min-h-screen flex items-center justify-center bg-surface-ground"><Loader2 className="animate-spin text-primary w-10 h-10"/></div>;
 
   return (
-    <div className="min-h-screen bg-surface-ground flex flex-col items-center p-4 md:p-8 font-sans transition-colors duration-300 selection:bg-primary/20">
-
+    <>
       {toast}
 
+      {!user ? (
+        <Welcome onCreateGroup={handleWelcomeCreate} onSignIn={handleWelcomeSignIn} onJoin={handleWelcomeJoin} />
+      ) : (
+      <div className="min-h-screen bg-surface-ground flex flex-col items-center p-4 md:p-8 font-sans transition-colors duration-300 selection:bg-primary/20">
       <div className="w-full max-w-5xl flex flex-col gap-10 flex-1">
 
         <nav className="flex items-center justify-between py-2">
@@ -253,7 +266,6 @@ export default function LandingPage({ user }: LandingPageProps) {
               <span className="font-black text-lg text-content-body hidden md:block tracking-tight">Comptes Clars</span>
            </div>
 
-           {user ? (
              <div className="flex items-center gap-3 bg-surface-card px-2 py-1.5 rounded-full border border-slate-100 dark:border-slate-800 shadow-sm">
                 <Avatar name={userName} photoUrl={user.photoURL} size="sm" />
                 <span className="text-sm font-bold text-content-body pr-2 hidden sm:block">{userName}</span>
@@ -261,58 +273,10 @@ export default function LandingPage({ user }: LandingPageProps) {
                     <LogOut size={16} strokeWidth={2.5}/>
                 </button>
              </div>
-           ) : (
-             <Button variant="secondary" onClick={() => setIsAuthModalOpen(true)} className="h-11 px-5">
-                Iniciar sessió
-             </Button>
-           )}
         </nav>
 
         <main className="flex-1 flex flex-col justify-center">
 
-            {!user ? (
-                <div className="flex flex-col items-center text-center gap-12 py-16 md:py-24 animate-fade-in">
-                    <div className="max-w-2xl space-y-5">
-                        <h1 className="text-4xl md:text-6xl font-black text-content-body leading-[1.1] tracking-tight">
-                            Els comptes del grup,<br/>sempre <span className="text-primary">clars</span>.
-                        </h1>
-                        <p className="text-lg text-content-muted max-w-xl mx-auto leading-relaxed">
-                            Registra despeses, reparteix-les com calgui i sàpigues en tot moment qui deu què a qui.
-                        </p>
-                    </div>
-
-                    <div className="w-full max-w-sm flex flex-col items-center gap-6">
-                        <Button
-                            onClick={() => setIsAuthModalOpen(true)}
-                            icon={ArrowRight}
-                            className="px-8 py-3.5 text-base w-full sm:w-auto"
-                        >
-                            Iniciar sessió
-                        </Button>
-
-                        <div className="w-full space-y-3">
-                            <div className="flex items-center gap-3">
-                                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                                <span className="text-[11px] font-bold text-content-subtle uppercase tracking-widest shrink-0">Tens un codi de projecte?</span>
-                                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                            </div>
-                            <form onSubmit={handleJoinManual} className="flex gap-2">
-                                <input
-                                    type="text"
-                                    placeholder="Codi del projecte"
-                                    aria-label="Codi del projecte"
-                                    className="w-full pl-4 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 focus:border-primary focus:ring-4 focus:ring-primary/10 bg-surface-card text-content-body font-semibold placeholder:text-content-subtle outline-none transition-all"
-                                    value={inputValue}
-                                    onChange={(e) => setInputValue(e.target.value)}
-                                />
-                                <Button type="submit" variant="secondary" disabled={!inputValue} aria-label="Continuar" className="w-14 shrink-0 px-0">
-                                    <ArrowRight size={20}/>
-                                </Button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            ) : (
                 <div className="w-full max-w-5xl mx-auto py-6 animate-fade-in">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
                         <h2 className="text-2xl md:text-3xl font-black text-content-body tracking-tight">{greeting}, <span className="text-primary">{userName}.</span></h2>
@@ -387,9 +351,10 @@ export default function LandingPage({ user }: LandingPageProps) {
                         )}
                     </div>
                 </div>
-            )}
         </main>
       </div>
+      </div>
+      )}
 
       <Modal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} title="Accés">
         <AuthForm onClose={() => setIsAuthModalOpen(false)} />
@@ -448,6 +413,6 @@ export default function LandingPage({ user }: LandingPageProps) {
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
       `}</style>
-    </div>
+    </>
   );
 }

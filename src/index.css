@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lletra de la portada. Allotjada aquí perquè cap visita passi per Google Fonts. Llicència: unbounded-OFL.txt */
+@font-face {
+  font-family: 'Unbounded';
+  src: url('./assets/fonts/unbounded-latin.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     /* Mode Clar (Default) */

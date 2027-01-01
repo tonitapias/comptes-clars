@@ -32,6 +32,12 @@ export default {
           warning: '#d97706', // amber-600   (Abans amber-500)
           info: '#2563eb',    // blue-600    (Abans blue-500)
         },
+        // Portada: fons lila clar i tinta marró (en mode fosc, a l'inrevés)
+        clar: '#e3e7ff',
+        cacau: {
+          DEFAULT: '#34160e',
+          dark: '#210d07',
+        },
         // NEW: Tokens financers semàntics (Abstracció del color)
         financial: {
             credit: '#059669', // Alias de status.success
@@ -39,6 +45,9 @@ export default {
         }
       },
       // 2. TIPOGRAFIA I FORMES
+      fontFamily: {
+        display: ['Unbounded', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
       fontSize: {
         // A11Y FIX: Eliminem la mida 10px. El mínim serà 12px (0.75rem).
         // Mantenim la clau 'xxs' perquè el codi no peti, però l'igualem a 'xs'.
