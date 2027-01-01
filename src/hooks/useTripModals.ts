@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Expense, Settlement } from '../types';
+import { Expense, Payment, Settlement } from '../types';
 
 export type GroupModalTab = 'members' | 'share';
 export type ConfirmAction = { type: string; id?: string | number; title: string; message: string };
@@ -67,6 +67,9 @@ export function useTripModals() {
 
   const [settleModalData, setSettleModalData] = useState<Settlement | null>(null);
   
+  // Liquidació ja feta que s'està mirant
+  const [openedPayment, setOpenedPayment] = useState<Payment | null>(null);
+
   const [isGroupModalOpen, setGroupModalOpen] = useState(false);
   const [groupModalTab, setGroupModalTab] = useState<GroupModalTab>('members');
 
@@ -113,13 +116,16 @@ export function useTripModals() {
   // usem !!settleModalData per saber si està obert
   useModalBackHandler(!!settleModalData, () => setSettleModalData(null));
   
-  // 5. Grup / Compartir
+  // 5. Liquidació ja feta
+  useModalBackHandler(!!openedPayment, () => setOpenedPayment(null));
+
+  // 6. Grup / Compartir
   useModalBackHandler(isGroupModalOpen, () => setGroupModalOpen(false));
   
-  // 6. Confirmació / Alerta
+  // 7. Confirmació / Alerta
   useModalBackHandler(!!confirmAction, closeConfirmAction);
 
-  // 7. Afegir participant a despeses
+  // 8. Afegir participant a despeses
   useModalBackHandler(!!missingUserId, () => setMissingUserId(null));
 
   return {
@@ -128,6 +134,7 @@ export function useTripModals() {
     isActivityOpen, setActivityOpen,
     isExpenseModalOpen, editingExpense, expenseModalSession,
     settleModalData, setSettleModalData,
+    openedPayment, setOpenedPayment,
     isGroupModalOpen, groupModalTab,
     confirmAction,
     missingUserId, setMissingUserId,

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { iconButton } from './styles';
 
 interface ModalProps {
   isOpen: boolean;
@@ -21,8 +22,6 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
-      // Enfocament automàtic al muntar (opcional per millorar A11y)
-      modalRef.current?.focus();
     }
 
     return () => {
@@ -30,6 +29,12 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
       document.body.style.overflow = 'unset';
     };
   }, [isOpen, onClose]);
+
+  // El focus, només en obrir-se: si depengués d'`onClose`, qualsevol canvi del grup o avís
+  // trauria el cursor del camp on s'està escrivint.
+  useEffect(() => {
+    if (isOpen) modalRef.current?.focus();
+  }, [isOpen]);
 
   // Tanquem si fem click fora (al backdrop)
   const handleBackdropClick = (e: React.MouseEvent) => {
@@ -46,11 +51,11 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
        als lectors de pantalla mentre té el focus.
     */
     <div 
-      className="fixed inset-0 z-modal flex items-end md:items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-modal flex items-end md:items-center justify-center p-3 sm:p-4 bg-cacau-dark/70 animate-fade-in"
       onClick={handleBackdropClick}
     >
       <div 
-        className="bg-surface-elevated rounded-t-3xl md:rounded-3xl w-full max-w-lg shadow-financial-lg overflow-hidden animate-slide-up max-h-[90vh] flex flex-col transition-colors duration-300 outline-none"
+        className="bg-surface-elevated text-content-body rounded-[1.75rem] w-full max-w-lg overflow-hidden animate-slide-up max-h-[90vh] flex flex-col outline-none [--radi-boto:1.0625rem]"
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? "modal-title" : undefined}
@@ -58,19 +63,20 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
         ref={modalRef}
       >
         {title && (
-           <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800 bg-surface-elevated sticky top-0 z-10">
-              <h2 id="modal-title" className="text-lg font-black text-content-body">{title}</h2>
+           <div className="flex justify-between items-center gap-3 pl-5 pr-3 py-3 shrink-0">
+              <h2 id="modal-title" className="font-display font-semibold text-lg leading-snug tracking-tight [overflow-wrap:anywhere]">{title}</h2>
               <button 
+                type="button"
                 onClick={onClose} 
-                className="p-2 -mr-2 text-content-subtle hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                className={iconButton}
                 aria-label="Tancar"
               >
-                <X size={20} />
+                <X size={22} strokeWidth={2.25} />
               </button>
            </div>
         )}
         
-        <div className="p-5 overflow-y-auto custom-scrollbar text-content-body">
+        <div className={`px-5 pb-5 overflow-y-auto custom-scrollbar ${title ? 'pt-3' : 'pt-5'}`}>
           {children}
         </div>
       </div>

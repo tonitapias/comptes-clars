@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Expense, Settlement, Balance, TripUser, Payment } from '../types';
 import { CATEGORIES } from './constants';
+import { getPaymentMethodLabel } from './formatters';
 import { countPeople, formatHeadcount, getActiveUsers } from './participants';
 
 // Extensió de tipus per evitar 'as any'
@@ -202,7 +203,7 @@ export const generatePDF = (
 
   // [RISC ZERO]: Disfressem els pagaments de despesa per poder-los unificar al llistat
   const mappedPayments: Expense[] = payments.map(p => {
-    const methodLabel = p.method === 'bizum' ? 'Bizum' : p.method === 'transfer' ? 'Transferència' : p.method === 'card' ? 'Targeta' : 'Efectiu';
+    const methodLabel = getPaymentMethodLabel(p.method);
     return {
         id: p.id,
         title: `Liquidació (${methodLabel})`,

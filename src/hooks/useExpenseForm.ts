@@ -1,12 +1,13 @@
 // src/hooks/useExpenseForm.ts
 
 import { useState, useMemo } from 'react';
-import { TripUser, Expense, Currency } from '../types';
+import { CategoryId, TripUser, Expense, Currency } from '../types';
 import { CATEGORIES } from '../utils/constants';
 import {
   SplitInputsByMode, SplitMode, getInitialSplitInputs, getInitialSplitMode,
   getPercentStats, parseSplitInput, toSplitType
 } from '../utils/splitForm';
+import { getInitialReceiver, isTransfer as isTransferExpense } from '../utils/expenseParticipants';
 import { ExpenseSchema } from '../utils/validation';
 import { z } from 'zod';
 import { ToastType } from '../components/Toast';
@@ -21,6 +22,8 @@ interface ExpenseFormState {
   date: string;
   splitMode: SplitMode;
   involved: string[];
+  /** Qui rep els diners; només compta si és una transferència. */
+  receiver: string;
   splitInputs: SplitInputsByMode;
 }
 
@@ -52,16 +55,22 @@ export function useExpenseForm({ initialData, users, defaultPayerId, onSubmit, s
     date: initialData?.date || new Date().toISOString().split('T')[0],
     splitMode: getInitialSplitMode(initialData, users),
     involved: initialData?.involved || users.map(u => u.id),
+    receiver: getInitialReceiver(initialData, users, initialData?.payer || defaultPayerId),
     splitInputs: getInitialSplitInputs(initialData, users)
   }));
 
-  const { splitMode, splitInputs } = formState;
+  const { splitInputs } = formState;
+  const isTransfer = isTransferExpense({ category: formState.category as CategoryId });
+  // Una transferència no es reparteix: va sencera a qui la rep.
+  const splitMode: SplitMode = isTransfer ? 'equal' : formState.splitMode;
 
   // --- SETTERS ---
   const setters = {
     setTitle: (v: string) => setFormState(s => ({ ...s, title: v })),
     setAmount: (v: string) => setFormState(s => ({ ...s, amount: v })),
-    setPayer: (v: string) => setFormState(s => ({ ...s, payer: v })),
+    // Si passa a pagar qui rebia els diners, es giren els papers.
+    setPayer: (v: string) => setFormState(s => ({ ...s, payer: v, receiver: s.receiver === v ? s.payer : s.receiver })),
+    setReceiver: (v: string) => setFormState(s => ({ ...s, receiver: v })),
     setCategory: (v: string) => setFormState(s => ({ ...s, category: v })),
     setDate: (v: string) => setFormState(s => ({ ...s, date: v })),
     setSplitMode: (v: SplitMode) => setFormState(s => ({ ...s, splitMode: v })),
@@ -110,7 +119,7 @@ export function useExpenseForm({ initialData, users, defaultPayerId, onSubmit, s
               Object.entries(splitInputs[splitMode]).filter(([, v]) => parseSplitInput(v) > 0)
             );
 
-        const involved = positiveDetails ? Object.keys(positiveDetails) : formState.involved;
+        const involved = isTransfer ? [formState.receiver] : positiveDetails ? Object.keys(positiveDetails) : formState.involved;
 
         // En editar no donem per decidits els que encara falten: només s'hi sumen
         // els que s'han inclòs. Les despeses antigues continuen sense `roster`.
@@ -121,6 +130,7 @@ export function useExpenseForm({ initialData, users, defaultPayerId, onSubmit, s
         const rawData = {
           ...formState,
           id: initialData?.id,
+          title: formState.title.trim() || (isTransfer ? 'Transferència' : ''),
           splitType: toSplitType(splitMode),
           involved,
           splitDetails: positiveDetails,
@@ -183,5 +193,5 @@ export function useExpenseForm({ initialData, users, defaultPayerId, onSubmit, s
   // Valors del mode actiu (en mode equitatiu no n'hi ha).
   const activeInputs = splitMode === 'equal' ? {} : splitInputs[splitMode];
 
-  return { formState, activeInputs, setters, logic, isSubmitting, exactSplitStats, percentSplitStats };
+  return { formState, isTransfer, activeInputs, setters, logic, isSubmitting, exactSplitStats, percentSplitStats };
 }

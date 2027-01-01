@@ -1,10 +1,11 @@
 // src/pages/TripPage.tsx
 import { useEffect, useMemo, useRef } from 'react'; 
 import { useParams } from 'react-router-dom';
-import { Plus, Loader2, AlertTriangle, Wallet, Receipt, CheckCircle2 } from 'lucide-react'; 
+import { Plus, Loader2, Receipt, ChartPie, CircleCheck } from 'lucide-react';
 import { User } from 'firebase/auth';
 
 import Button from '../components/Button';
+import Segmented from '../components/Segmented';
 import Toast from '../components/Toast';
 import TripHeader from '../components/trip/TripHeader';
 import ExpensesList from '../components/trip/ExpensesList';
@@ -23,6 +24,12 @@ import { CURRENCIES } from '../utils/constants';
 import { findMissingParticipants } from '../utils/expenseParticipants';
 import { loadChunk } from '../utils/loadChunk';
 import { CategoryId, unbrand } from '../types';
+
+const TABS = [
+  { id: 'expenses', label: 'Despeses', icon: Receipt },
+  { id: 'balances', label: 'Balanç', icon: ChartPie },
+  { id: 'settle', label: 'Saldar', icon: CircleCheck }
+] as const;
 
 interface TripPageProps {
   user: User | null;
@@ -116,11 +123,10 @@ function TripView() {
     
     if (isEmptyState) {
       return (
-        <div className="flex flex-col items-center justify-center py-24 text-center animate-fade-in opacity-60">
-            <Receipt size={64} className="text-slate-300 dark:text-slate-700 mb-6" strokeWidth={1} />
-            <h3 className="text-xl font-bold text-slate-700 dark:text-slate-200 mb-2">Comencem?</h3>
-            <p className="text-slate-500 dark:text-slate-400 max-w-xs mb-8">Afegeix la primera despesa i oblida't dels càlculs.</p>
-            <Button onClick={handleAddExpense} icon={Plus} className="shadow-lg shadow-indigo-200 dark:shadow-none">Afegir Despesa</Button>
+        <div className="mt-4 py-16 px-6 text-center rounded-[1.75rem] border-2 border-dashed border-cacau/25 dark:border-clar/25">
+            <h2 className="font-display font-medium text-2xl tracking-tight">Comencem?</h2>
+            <p className="mt-3 mb-7 max-w-xs mx-auto">Afegeix la primera despesa i oblida't dels càlculs.</p>
+            <Button onClick={handleAddExpense} icon={Plus} className="h-14 px-7 mx-auto">Afegir despesa</Button>
         </div>
       );
     }
@@ -131,7 +137,7 @@ function TripView() {
       <ExpensesList 
         expenses={filteredExpenses} searchQuery={filters.searchQuery} setSearchQuery={filters.setSearchQuery} 
         filterCategory={filters.filterCategory} setFilterCategory={filters.setFilterCategory} 
-        onEdit={modals.openExpenseModal} isSearching={isSearching} 
+        onEdit={modals.openExpenseModal} onOpenPayment={modals.setOpenedPayment} isSearching={isSearching} 
       />
       </>
     );
@@ -142,21 +148,20 @@ function TripView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="animate-spin text-indigo-600 dark:text-indigo-400" size={32} />
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="animate-spin text-primary dark:text-indigo-400" size={40} />
       </div>
     );
   }
 
   if (error || !tripData) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-6 p-6 bg-slate-50 dark:bg-slate-950 text-center">
-        <div className="w-20 h-20 bg-red-50 dark:bg-red-900/20 rounded-full flex items-center justify-center text-red-500"><AlertTriangle size={32}/></div>
+      <div className="min-h-[80vh] flex flex-col items-center justify-center gap-8 p-6 text-center">
         <div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Viatge no trobat</h2>
-            <p className="text-slate-500 dark:text-slate-400 max-w-sm">{error || "No s'ha pogut carregar la informació del viatge."}</p>
+            <h1 className="font-display font-black text-3xl sm:text-4xl leading-[1.1] tracking-[-0.03em]">Viatge no trobat</h1>
+            <p className="mt-4 text-lg max-w-sm mx-auto">{error || "No s'ha pogut carregar la informació del viatge."}</p>
         </div>
-        <Button variant="secondary" onClick={handleReturnHome}>Tornar a l'inici</Button>
+        <Button variant="secondary" onClick={handleReturnHome} className="h-14 px-8">Tornar a l'inici</Button>
       </div>
     );
   }
@@ -171,7 +176,7 @@ function TripView() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 transition-colors duration-500">
+    <div className="flex-1 w-full max-w-3xl mx-auto px-5 [--radi-boto:1.0625rem]">
       {toast && <Toast message={toast.msg} type={toast.type} duration={toast.duration} onClose={clearToast} />}
       
       <TripHeader 
@@ -181,30 +186,20 @@ function TripView() {
         onOpenShare={handleOpenShare} onOpenActivity={handleOpenActivity}
       />
 
-      <main className="max-w-3xl mx-auto px-4 pb-32 relative z-10">
-        <div className="flex p-1.5 bg-white dark:bg-slate-900 rounded-2xl mb-6 shadow-sm border border-slate-100 dark:border-slate-800" role="tablist">
-          {(['expenses', 'balances', 'settle'] as const).map(tab => {
-            const isActive = filters.activeTab === tab;
-            return (
-              <button key={tab} onClick={() => filters.setActiveTab(tab)} role="tab" aria-selected={isActive} className={`flex-1 py-3 rounded-xl text-xs font-bold transition-all duration-300 flex items-center justify-center gap-2 relative z-10 ${isActive ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 shadow-sm scale-100' : 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300 scale-95 opacity-80'}`}>
-                  {tab === 'expenses' && <Receipt size={16} strokeWidth={isActive ? 2.5 : 2} />}
-                  {tab === 'balances' && <Wallet size={16} strokeWidth={isActive ? 2.5 : 2} />}
-                  {tab === 'settle' && <CheckCircle2 size={16} strokeWidth={isActive ? 2.5 : 2} />}
-                  <span>{tab === 'expenses' ? 'Despeses' : tab === 'balances' ? 'Balanç' : 'Saldar'}</span>
-              </button>
-            );
-          })}
-        </div>
+      <main>
+        <Segmented label="Seccions del grup" options={TABS} value={filters.activeTab} onChange={filters.setActiveTab} className="mb-5 bg-white dark:bg-cacau" />
 
-        <div className="animate-fade-in min-h-[300px]">
+        <div key={filters.activeTab} className="animate-fade-in">
           {filters.activeTab === 'expenses' && renderExpenses()}
           {filters.activeTab === 'balances' && renderBalances()}
           {filters.activeTab === 'settle' && renderSettlements()}
         </div>
       </main>
       
-      <button onClick={handleAddExpense} aria-label="Afegir nova despesa" className="fixed bottom-8 right-6 md:right-[max(1.5rem,calc(50%-350px))] w-16 h-16 rounded-[2rem] bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-2xl shadow-slate-900/30 dark:shadow-white/10 flex items-center justify-center hover:scale-110 hover:-translate-y-1 active:scale-90 active:translate-y-0 transition-all duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) z-50 group">
-        <Plus size={32} strokeWidth={2.5} className="group-hover:rotate-90 transition-transform duration-500" />
+      {/* En pantalles amples queda fora de la columna i no tapa cap import */}
+      <button type="button" onClick={handleAddExpense} aria-label="Afegir nova despesa" title="Afegir nova despesa"
+        className="fixed z-50 bottom-6 right-5 md:right-[max(1.25rem,calc(50vw-27.75rem))] w-16 h-16 flex items-center justify-center rounded-full bg-cacau text-clar dark:bg-clar dark:text-cacau hover:bg-cacau-dark dark:hover:bg-white ring-4 ring-clar dark:ring-cacau-dark transition active:scale-95 focus:outline-none focus-visible:ring-primary dark:focus-visible:ring-indigo-400">
+        <Plus size={30} strokeWidth={2.75} aria-hidden="true" />
       </button>
       
       <TripModals modals={modals} mutations={mutations} missingParticipants={missingParticipants} showToast={showToast} />

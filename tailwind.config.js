@@ -32,11 +32,12 @@ export default {
           warning: '#d97706', // amber-600   (Abans amber-500)
           info: '#2563eb',    // blue-600    (Abans blue-500)
         },
-        // Portada: fons lila clar i tinta marró (en mode fosc, a l'inrevés)
+        // Tota l'app: fons lila clar i tinta marró (en mode fosc, a l'inrevés)
         clar: '#e3e7ff',
         cacau: {
           DEFAULT: '#34160e',
           dark: '#210d07',
+          light: '#472015', // bloc destacat en mode fosc
         },
         // NEW: Tokens financers semàntics (Abstracció del color)
         financial: {
@@ -77,6 +78,7 @@ export default {
         'fade-in': 'fadeIn 0.3s ease-out forwards',
         'step-fill': 'stepFill 3s linear',
         'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'toast-in': 'toastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards',
         'scale-in': 'scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards',
         'pulse-slow': 'pulseSlow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
@@ -91,6 +93,11 @@ export default {
         slideUp: {
           '0%': { opacity: '0', transform: 'translateY(20px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        // L'avís es centra amb un translate: l'animació l'ha de mantenir.
+        toastIn: {
+          '0%': { opacity: '0', transform: 'translate(-50%, -20px)' },
+          '100%': { opacity: '1', transform: 'translate(-50%, 0)' },
         },
         scaleIn: {
           '0%': { opacity: '0', transform: 'scale(0.95)' },

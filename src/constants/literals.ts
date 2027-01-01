@@ -47,9 +47,8 @@ export const LITERALS = {
   },
   MODALS: {
     SETTLE: {
-      TITLE: "Liquidar Deute",
-      TOTAL_LABEL: "Total a Transferir",
-      METHOD_LABEL: "Mètode de Pagament",
+      TITLE: "Liquidar deute",
+      METHOD_LABEL: "Mètode de pagament",
       BTN_CONFIRM: "Confirmar",
     },
     CONFIRM: { 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  addParticipant, describeSplit, findMissingParticipants, getExpenseShare, getKnownRoster, getParticipantIds, hasSameSplit
+  getInitialReceiver, addParticipant, describeSplit, findMissingParticipants, getExpenseShare, getKnownRoster, getParticipantIds, hasSameSplit
 } from './expenseParticipants';
 import { Expense, TripUser, toCents } from '../types';
 
@@ -121,5 +121,24 @@ describe('hasSameSplit', () => {
     const parts = (n: number) => expense({ splitType: 'shares', splitDetails: cents({ toni: n, francesc: 100 }) });
     expect(hasSameSplit(parts(100), parts(200))).toBe(false);
     expect(hasSameSplit(expense(), parts(100))).toBe(false);
+  });
+});
+
+describe('getInitialReceiver', () => {
+  const transfer = (involved: string[]) => expense({ category: 'transfer', payer: 'francesc', involved });
+
+  it('en una transferència desada, qui va rebre els diners', () => {
+    expect(getInitialReceiver(transfer(['toni']), group, 'francesc')).toBe('toni');
+  });
+
+  it('s\'ha de triar si abans s\'havia repartit entre uns quants o rebia qui pagava', () => {
+    expect(getInitialReceiver(transfer(['toni', 'francesc', 'marta']), group, 'francesc')).toBe('');
+    expect(getInitialReceiver(transfer(['francesc']), group, 'francesc')).toBe('');
+  });
+
+  it('en una de nova només se sap si el grup és de dues persones', () => {
+    expect(getInitialReceiver(null, [toni, francesc], 'toni')).toBe('francesc');
+    expect(getInitialReceiver(null, group, 'toni')).toBe('');
+    expect(getInitialReceiver(null, [toni], 'toni')).toBe('');
   });
 });

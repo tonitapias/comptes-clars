@@ -9,17 +9,17 @@ import { LEGAL } from '../config/legal';
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="space-y-3">
-    <h2 className="text-lg font-black text-content-body">{title}</h2>
+    <h2 className="font-display font-semibold text-lg tracking-tight text-content-body">{title}</h2>
     {children}
   </section>
 );
 
 const ExternalLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="font-bold text-primary dark:text-primary-dark underline">{children}</a>
+  <a href={href} target="_blank" rel="noopener noreferrer" className="font-bold text-primary dark:text-indigo-400 underline">{children}</a>
 );
 
 const ContactEmail = () => LEGAL.CONTACT_EMAIL
-  ? <a href={`mailto:${LEGAL.CONTACT_EMAIL}`} className="font-bold text-primary dark:text-primary-dark underline break-all">{LEGAL.CONTACT_EMAIL}</a>
+  ? <a href={`mailto:${LEGAL.CONTACT_EMAIL}`} className="font-bold text-primary dark:text-indigo-400 underline break-all">{LEGAL.CONTACT_EMAIL}</a>
   : <strong className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">[PENDENT: correu de contacte]</strong>;
 
 export default function PrivacyPage() {
@@ -28,12 +28,12 @@ export default function PrivacyPage() {
 
   return (
     <main className="w-full max-w-2xl mx-auto px-5 py-8 md:py-12 space-y-8 text-sm leading-relaxed text-content-muted [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_strong]:text-content-body">
-      <Link to="/" className="inline-flex items-center gap-2 font-bold text-content-muted hover:text-primary">
+      <Link to="/" className="inline-flex items-center gap-2 font-bold text-content-muted hover:text-content-body">
         <ArrowLeft size={16} aria-hidden="true" /> Anar a l'inici
       </Link>
 
       <header className="space-y-3">
-        <h1 className="text-3xl font-black text-content-body tracking-tight">Política de privacitat</h1>
+        <h1 className="font-display font-black text-3xl leading-tight tracking-tight text-content-body">Política de privacitat</h1>
         <p>
           Comptes Clars és un projecte personal i gratuït. Només desa el que necessita per portar els comptes
           d'un grup: no hi ha publicitat, no es fan estadístiques de visites i no es venen dades.

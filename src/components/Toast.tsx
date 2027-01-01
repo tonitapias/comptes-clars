@@ -19,37 +19,23 @@ export default function Toast({ message, type, onClose, duration = 3000 }: Toast
     return () => clearTimeout(timer);
   }, [duration, onClose]);
 
-  // AFEGIT: Variants 'dark:' per a cada tipus
-  // CORRECCIÓ 2: Tipat explícit Record per garantir cobertura de tots els tipus
-  const styles: Record<ToastType, string> = {
-    success: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-200 dark:border-emerald-800',
-    error: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/30 dark:text-rose-200 dark:border-rose-800',
-    info: 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-200 dark:border-indigo-800',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-800' // [RISC ZERO]: Estils per la nova variant
-  };
-
+  // El fons és el contrari del de la pàgina: fosc en mode clar i clar en mode fosc.
   const icons: Record<ToastType, ReactNode> = {
-    success: <CheckCircle2 size={20} className="text-emerald-500" />,
-    error: <AlertCircle size={20} className="text-rose-500" />,
-    info: <Info size={20} className="text-indigo-500" />,
-    warning: <AlertTriangle size={20} className="text-amber-500" /> // [RISC ZERO]: Icona per la nova variant
+    success: <CheckCircle2 size={22} className="text-emerald-400 dark:text-emerald-700" />,
+    error: <AlertCircle size={22} className="text-rose-300 dark:text-rose-700" />,
+    info: <Info size={22} className="text-indigo-300 dark:text-indigo-600" />,
+    warning: <AlertTriangle size={22} className="text-amber-300 dark:text-amber-700" /> // [RISC ZERO]: Icona per la nova variant
   };
 
   return (
-    // AFEGIT: dark:bg-slate-900 (encara que els colors específics tenen prioritat, això és fallback)
-    <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg z-[100] animate-fade-in-up min-w-[300px] max-w-[90vw] ${styles[type]}`}>
+    // Sota la capçalera: a dalt de tot en taparia els botons, i a baix el de desar i el d'afegir despesa.
+    // Els tocs el travessen, menys la creu.
+    <div role={type === 'error' ? 'alert' : 'status'} className="pointer-events-none fixed top-[4.25rem] left-1/2 -translate-x-1/2 flex items-center gap-3 pl-5 pr-2 py-2 rounded-[1.75rem] bg-cacau text-clar dark:bg-clar dark:text-cacau ring-4 ring-clar dark:ring-cacau-dark z-[100] animate-toast-in w-max min-w-[min(300px,90vw)] max-w-[90vw]">
       <div className="shrink-0">{icons[type]}</div>
-      <p className="flex-1 text-sm font-bold">{message}</p>
-      <button onClick={onClose} className="p-1 hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors opacity-60 hover:opacity-100">
-        <X size={16} />
+      <p className="flex-1 font-bold leading-snug">{message}</p>
+      <button type="button" onClick={onClose} aria-label="Tancar l'avís" className="pointer-events-auto w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-clar/15 dark:hover:bg-cacau/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+        <X size={18} strokeWidth={2.25} />
       </button>
-      <style>{`
-        @keyframes fade-in-up {
-          from { opacity: 0; transform: translate(-50%, 20px); }
-          to { opacity: 1; transform: translate(-50%, 0); }
-        }
-        .animate-fade-in-up { animation: fade-in-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      `}</style>
     </div>
   );
 }

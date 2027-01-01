@@ -1,6 +1,6 @@
 // src/App.tsx
 import { Suspense, lazy } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next'; 
 
@@ -26,7 +26,7 @@ const LoadingScreen = () => {
   return (
     <div className="flex-grow flex flex-col items-center justify-center">
       <Loader2 className="h-10 w-10 text-indigo-600 dark:text-indigo-400 animate-spin mb-4" />
-      <p className="text-slate-400 text-sm font-medium">{t('COMMON.LOADING_SESSION', 'Carregant...')}</p>
+      <p className="text-sm font-medium">{t('COMMON.LOADING_SESSION', 'Carregant...')}</p>
     </div>
   );
 };
@@ -35,10 +35,9 @@ function App() {
   useTheme(); 
   
   const { user, authLoading } = useAuth();
-  const isHome = useLocation().pathname === '/';
   
   return (
-    <div className={`min-h-screen flex flex-col transition-colors duration-200 ${isHome ? 'bg-clar dark:bg-cacau-dark' : 'bg-slate-50 dark:bg-slate-950'}`}>
+    <div className="min-h-screen flex flex-col bg-clar text-cacau dark:bg-cacau-dark dark:text-clar">
       <ErrorBoundary> 
         <div className="flex-grow flex flex-col">
           {authLoading ? (

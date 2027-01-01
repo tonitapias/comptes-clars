@@ -1,5 +1,4 @@
 import { User } from 'firebase/auth';
-import { UserPlus } from 'lucide-react';
 import Button from '../Button';
 import JoinIdentityModal from '../modals/JoinIdentityModal';
 import { useJoinTrip } from '../../hooks/useJoinTrip';
@@ -23,17 +22,14 @@ export default function JoinTripScreen({ tripData, user, showToast, onReturnHome
   });
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6 p-6 bg-slate-50 dark:bg-slate-950 text-center">
-      <div className="w-20 h-20 rounded-full bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-        <UserPlus size={32} />
-      </div>
+    <div className="min-h-[80vh] w-full max-w-xl mx-auto flex flex-col items-center justify-center gap-8 p-6 text-center">
       <div>
-        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">{tripData.name}</h2>
-        <p className="text-slate-500 dark:text-slate-400 max-w-sm">Encara no ets en aquest grup. Uneix-t'hi per veure les despeses.</p>
+        <h1 className="font-display font-black text-3xl sm:text-4xl leading-[1.1] tracking-[-0.03em] text-balance [overflow-wrap:anywhere]">{tripData.name}</h1>
+        <p className="mt-4 text-lg max-w-sm mx-auto">Encara no ets en aquest grup. Uneix-t'hi per veure les despeses.</p>
       </div>
       <div className="flex flex-col gap-3 w-full max-w-xs">
-        <Button fullWidth loading={isJoining} onClick={() => join(tripData.id)} className="h-12">Unir-me</Button>
-        <Button fullWidth variant="secondary" onClick={onReturnHome} className="h-12">Tornar a l'inici</Button>
+        <Button fullWidth loading={isJoining} onClick={() => join(tripData.id)} className="h-14">Unir-me</Button>
+        <Button fullWidth variant="secondary" onClick={onReturnHome} className="h-14">Tornar a l'inici</Button>
       </div>
 
       {pendingChoice && (

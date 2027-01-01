@@ -17,6 +17,7 @@ const GroupModal = React.lazy(() => loadChunk(() => import('../modals/GroupModal
 const ActivityModal = React.lazy(() => loadChunk(() => import('../modals/ActivityModal')));
 const TripSettingsModal = React.lazy(() => loadChunk(() => import('./modals/TripSettingsModal')));
 const TripSettleModal = React.lazy(() => loadChunk(() => import('./modals/TripSettleModal')));
+const PaymentDetailModal = React.lazy(() => loadChunk(() => import('./modals/PaymentDetailModal')));
 const AddToExpensesModal = React.lazy(() => loadChunk(() => import('./modals/AddToExpensesModal')));
 const ConfirmActionModal = React.lazy(() => loadChunk(() => import('../modals/ConfirmActionModal')));
 
@@ -48,35 +49,22 @@ const TripModals = React.memo(function TripModals({ modals, mutations, missingPa
 
   const { 
     confirmAction, closeConfirmAction, closeExpenseModal, 
-    settleModalData, setSettleModalData,
+    settleModalData, setSettleModalData, openedPayment, setOpenedPayment,
     editingExpense, isExpenseModalOpen, expenseModalSession, isGroupModalOpen, setGroupModalOpen, groupModalTab,
     isActivityOpen, setActivityOpen, isSettingsOpen, setSettingsOpen, openConfirmAction,
     missingUserId, setMissingUserId
   } = modals;
 
-  // [FASE 2 FIX]: Afegim deletePayment a la desestructuració
   const { deleteExpense, deletePayment, settleDebt, updateTripSettings, leaveTrip, removeMember, updateHeadcount, addParticipantToExpenses, addGuest, claimGuestProfile, unlinkAccount, deleteTrip } = mutations;
 
   const canChangeCurrency = useMemo(() => expenses?.length === 0, [expenses?.length]);
   
-  // [FASE 2 FIX]: La UI ara decideix quina mutació cridar basant-se en l'ID
   const handleDeleteExpense = useCallback(async () => {
     trigger('medium');
-    if (confirmAction?.id && tripData) {
-      const targetId = String(confirmAction.id);
-      
-      // Comprovem si l'ID pertany a un pagament/liquidació
-      const isPayment = tripData.payments?.some(p => p.id === targetId);
-
-      if (isPayment) {
-        await deletePayment(targetId);
-      } else {
-        await deleteExpense(targetId);
-      }
-    }
+    if (confirmAction?.id) await deleteExpense(String(confirmAction.id));
     closeConfirmAction();
     closeExpenseModal();
-  }, [trigger, confirmAction?.id, tripData, deletePayment, deleteExpense, closeConfirmAction, closeExpenseModal]);
+  }, [trigger, confirmAction?.id, deleteExpense, closeConfirmAction, closeExpenseModal]);
 
   const handleSettleConfirm = useCallback(async (method: PaymentMethodId) => {
     if (!settleModalData) return false;
@@ -102,13 +90,7 @@ const TripModals = React.memo(function TripModals({ modals, mutations, missingPa
           tripId={tripData.id} 
           onDelete={(id) => {
               trigger('medium');
-              // Com que la UI reutilitza el modal, el missatge pot ser genèric o podem comprovar si és pagament per canviar el text
-              const isPayment = tripData.payments?.some(p => p.id === String(id));
-              openConfirmAction({ 
-                  type: 'delete_expense', id, 
-                  title: isPayment ? "Anul·lar liquidació" : LITERALS.MODALS.CONFIRM.DELETE_EXPENSE_TITLE, 
-                  message: isPayment ? "Segur que vols anul·lar aquest pagament? Els deutes tornaran a l'estat anterior." : LITERALS.MODALS.CONFIRM.DELETE_EXPENSE_MSG 
-              });
+              openConfirmAction({ type: 'delete_expense', id, title: LITERALS.MODALS.CONFIRM.DELETE_EXPENSE_TITLE, message: LITERALS.MODALS.CONFIRM.DELETE_EXPENSE_MSG });
           }} 
           showToast={showToast} 
         />
@@ -130,6 +112,18 @@ const TripModals = React.memo(function TripModals({ modals, mutations, missingPa
         <TripSettleModal isOpen={!!settleModalData} onClose={() => setSettleModalData(null)} settlement={settleModalData} onConfirm={handleSettleConfirm} />
       </LazyModal>
       
+      <LazyModal isOpen={!!openedPayment}>
+        <PaymentDetailModal
+          key={openedPayment?.id}
+          isOpen={!!openedPayment}
+          onClose={() => setOpenedPayment(null)}
+          payment={openedPayment}
+          users={tripData.users}
+          currency={tripData.currency}
+          onUndo={deletePayment}
+        />
+      </LazyModal>
+
       <LazyModal isOpen={!!missingUserId}>
         <AddToExpensesModal
           key={missingUserId}

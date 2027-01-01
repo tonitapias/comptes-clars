@@ -12,25 +12,25 @@
 
 @layer base {
   :root {
-    /* Mode Clar (Default) */
-    --surface-ground: #f8fafc; /* slate-50 */
-    --surface-card: #ffffff;   /* white */
+    /* Mode clar: tinta cacau sobre lila clar */
+    --surface-ground: #e3e7ff;
+    --surface-card: #ffffff;
     --surface-elevated: #ffffff;
-    
-    --text-body: #0f172a;      /* slate-900 */
-    --text-muted: #64748b;     /* slate-500 */
-    --text-subtle: #94a3b8;    /* slate-400 */
+
+    --text-body: #34160e;
+    --text-muted: rgb(52 22 14 / 0.75);
+    --text-subtle: rgb(52 22 14 / 0.6);
   }
 
   .dark {
-    /* Mode Fosc */
-    --surface-ground: #020617; /* slate-950 */
-    --surface-card: #0f172a;   /* slate-900 */
-    --surface-elevated: #1e293b; /* slate-800 */
-    
-    --text-body: #f1f5f9;      /* slate-100 */
-    --text-muted: #94a3b8;     /* slate-400 */
-    --text-subtle: #475569;    /* slate-600 */
+    /* Mode fosc: a l'inrevés */
+    --surface-ground: #210d07;
+    --surface-card: #34160e;
+    --surface-elevated: #34160e;
+
+    --text-body: #e3e7ff;
+    --text-muted: rgb(227 231 255 / 0.75);
+    --text-subtle: rgb(227 231 255 / 0.6);
   }
 }
 
@@ -79,6 +79,11 @@
   to { opacity: 1; transform: scale(1); }
 }
 
+/* La barra de desplaçament i els controls del navegador també es fan foscos */
+html.dark {
+  color-scheme: dark;
+}
+
 /* Custom Scrollbar per a escriptori */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
@@ -87,8 +92,8 @@
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply bg-slate-200 dark:bg-slate-700 rounded-full;
+  @apply bg-cacau/25 dark:bg-clar/25 rounded-full;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-300 dark:bg-slate-600;
+  @apply bg-cacau/40 dark:bg-clar/40;
 }

@@ -122,8 +122,8 @@ export function PiggyBankSecret({ isSettled }: PiggyBankSecretProps) {
       )}
       
       {!exploded && clicks === 0 && (
-        <p className="text-sm text-indigo-400 dark:text-indigo-300 font-bold mt-6 animate-pulse uppercase tracking-widest bg-indigo-50 dark:bg-indigo-900/50 px-4 py-2 rounded-full shadow-lg transform-gpu translate-z-10">
-          Missió Complerta. Toca la guardiola.
+        <p className="mt-6 px-5 py-2.5 rounded-full bg-white dark:bg-cacau font-bold">
+          Missió complerta. Toca la guardiola.
         </p>
       )}
 

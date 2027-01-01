@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import { Check, UserPlus } from 'lucide-react';
 import Modal from '../Modal';
 import Button from '../Button';
 import Avatar from '../Avatar';
 import { TripUser } from '../../types';
 import { formatHeadcount, getHeadcount } from '../../utils/participants';
+import { focusInside } from '../styles';
 
 const NEW_PERSON = 'nou';
 
@@ -37,7 +38,7 @@ export default function JoinIdentityModal({ tripName, guests, onClose, onChoose 
   return (
     <Modal isOpen onClose={onClose} title="Qui ets?">
       <div className="space-y-5">
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="leading-relaxed">
           A <strong>{tripName}</strong> ja hi ha gent apuntada sense compte. Si ets un d'ells, tria el teu nom i et quedaràs les seves despeses.
         </p>
 
@@ -52,21 +53,22 @@ export default function JoinIdentityModal({ tripName, guests, onClose, onChoose 
                 aria-checked={isSelected}
                 disabled={isSubmitting}
                 onClick={() => setSelected(option.id)}
-                className={`w-full flex items-center gap-3 p-3 rounded-2xl border-2 text-left transition-all ${isSelected ? 'border-indigo-600 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-900/20' : 'border-slate-200 dark:border-slate-700'}`}
+                className={`w-full flex items-center gap-3 p-3 rounded-[1.25rem] border-2 text-left transition-colors bg-clar/60 dark:bg-cacau-dark ${focusInside} ${isSelected ? 'border-cacau dark:border-clar' : 'border-transparent hover:border-cacau/30 dark:hover:border-clar/30'}`}
               >
                 {option.id === NEW_PERSON
-                  ? <span className="w-10 h-10 shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center"><UserPlus size={18} /></span>
+                  ? <span className="w-10 h-10 shrink-0 rounded-full bg-white dark:bg-cacau flex items-center justify-center"><UserPlus size={18} strokeWidth={2.25} /></span>
                   : <Avatar name={option.title} size="md" />}
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-800 dark:text-slate-100 break-words">{option.title}</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">{option.detail}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-bold leading-snug break-words">{option.title}</span>
+                  <span className="block text-sm text-content-muted">{option.detail}</span>
                 </span>
+                {isSelected && <Check size={20} strokeWidth={3} className="mr-1 shrink-0" />}
               </button>
             );
           })}
         </div>
 
-        <Button type="button" fullWidth disabled={!hasChosen} loading={isSubmitting} onClick={handleConfirm} className="h-14 rounded-2xl text-base font-black">
+        <Button type="button" fullWidth disabled={!hasChosen} loading={isSubmitting} onClick={handleConfirm} className="h-14">
           {selectedGuest ? `Entrar com a ${selectedGuest.name}` : 'Entrar al grup'}
         </Button>
       </div>

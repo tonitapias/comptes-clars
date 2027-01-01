@@ -1,6 +1,6 @@
 // src/utils/formatters.ts
 
-import { Currency, MoneyCents, toCents } from '../types';
+import { Currency, MoneyCents, toCents, PaymentMethodId } from '../types';
 
 // [MILLORA FASE 1]: Sistema de cache per a les instàncies de format.
 // Instanciar Intl.NumberFormat és una operació costosa en JS.
@@ -92,3 +92,8 @@ export const isSameCalendarDay = (isoDate: string, reference: Date): boolean => 
     && d.getMonth() === reference.getMonth()
     && d.getDate() === reference.getDate();
 };
+
+const PAYMENT_METHOD_LABELS: Partial<Record<PaymentMethodId, string>> = { bizum: 'Bizum', transfer: 'Transferència', card: 'Targeta' };
+
+/** Com s'ha pagat una liquidació. */
+export const getPaymentMethodLabel = (method: PaymentMethodId): string => PAYMENT_METHOD_LABELS[method] ?? 'Efectiu';

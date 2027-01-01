@@ -9,13 +9,13 @@ const PEOPLE: TripUser[] = [
   { id: 'nil', name: 'Nil' },
   { id: 'laia', name: 'Laia' },
   { id: 'berta', name: 'Berta' },
-  { id: 'pau', name: 'Pau' }
+  { id: 'jan', name: 'Jan' }
 ];
 
 const expense = (title: string, payer: UserId, euros: number): Expense => ({
   id: title, title, payer, amount: toCents(euros * 100), category: 'other', involved: PEOPLE.map(p => p.id), date: '2027-01-01'
 });
-const EXPENSES = [expense('Benzina', 'nil', 40), expense('Casa', 'laia', 160), expense('Compra', 'berta', 60), expense('Sopar', 'pau', 140)];
+const EXPENSES = [expense('Benzina', 'nil', 40), expense('Casa', 'laia', 160), expense('Compra', 'berta', 60), expense('Sopar', 'jan', 140)];
 
 const BALANCES = calculateBalances(EXPENSES, PEOPLE);
 const SETTLEMENTS = calculateSettlements(BALANCES);
@@ -37,7 +37,7 @@ const WIDTH = 492;
 const HEIGHT = 304;
 const FLOOR = 252;
 const BODY = 108;
-const LEFT: Record<UserId, number> = { nil: 0, laia: 120, berta: 264, pau: 384 };
+const LEFT: Record<UserId, number> = { nil: 0, laia: 120, berta: 264, jan: 384 };
 const heightOf = (amount: MoneyCents) => unbrand(amount) * 0.0135;
 const LEVEL = FLOOR - heightOf(EACH);
 

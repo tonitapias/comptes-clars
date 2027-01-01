@@ -1,8 +1,9 @@
 // src/components/trip/TripHeader.tsx
-import { Settings, Users, Share2, FileText, History, ArrowLeft, Sun, Moon, TrendingUp, TrendingDown, LucideIcon } from 'lucide-react';
+import { Settings, Users, Share2, FileText, History, ArrowLeft, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import ThemeToggle from '../ThemeToggle';
+import { focusRing, navIcon } from '../styles';
 import { useTripMeta } from '../../context/TripContext';
-import { useTheme } from '../../hooks/useTheme';
 import { formatCurrency } from '../../utils/formatters';
 import { toCents } from '../../types';
 import { BUSINESS_RULES } from '../../config/businessRules';
@@ -19,6 +20,16 @@ interface TripHeaderProps {
   onOpenActivity: () => void;
 }
 
+// La lletra de la portada és ampla: com més xifres, més petita, perquè l'import no es talli.
+const getTotalSize = (digits: string) => {
+  if (digits.length <= 6) return 'text-[clamp(2.75rem,14.5vw,4.5rem)]';
+  if (digits.length <= 8) return 'text-[clamp(2.1rem,11vw,4rem)]';
+  if (digits.length <= 10) return 'text-[clamp(1.7rem,9vw,3.5rem)]';
+  return 'text-[clamp(1.35rem,7vw,2.75rem)]';
+};
+
+const navButton = `${navIcon} bg-white dark:bg-cacau`;
+
 export default function TripHeader({
   displayedTotal, 
   totalGroupSpending, 
@@ -28,7 +39,6 @@ export default function TripHeader({
 }: TripHeaderProps) {
   
   const { tripData } = useTripMeta();
-  const { theme, toggleTheme } = useTheme();
   
   if (!tripData) return null;
 
@@ -37,181 +47,66 @@ export default function TripHeader({
   // `userBalance` va en cèntims: mateix marge que la pestanya de Balanç.
   const isOwed = userBalance >= BUSINESS_RULES.SETTLED_TOLERANCE_MARGIN;
   const owes = userBalance <= -BUSINESS_RULES.SETTLED_TOLERANCE_MARGIN;
-  const isSettled = !isOwed && !owes;
 
-  // Components UI
-  const NavButton = ({ onClick, children }: { onClick: () => void, children: React.ReactNode }) => (
-    <button 
-      onClick={onClick}
-      className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-200/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 backdrop-blur-md transition-all active:scale-95"
-    >
-      {children}
-    </button>
-  );
+  const total = formatCurrency(toCents(isFiltered ? displayedTotal : totalGroupSpending), currency);
+  const digits = total.replace(/[^0-9.,]/g, '');
+  const BalanceIcon = isOwed ? TrendingUp : TrendingDown;
 
-  // Botons "Joia" espectaculars
-  const ActionButton = ({ 
-    icon: Icon, 
-    label, 
-    onClick, 
-    colorClass 
-  }: { 
-    icon: LucideIcon,
-    label: string,
-    onClick: () => void, 
-    colorClass: string 
-  }) => (
-    <button 
-      onClick={onClick}
-      className="flex flex-col items-center gap-2 group min-w-[72px]"
-    >
-      {/* Contenidor del botó amb efectes de llum */}
-      <div className={`
-        relative w-14 h-14 rounded-2xl flex items-center justify-center 
-        text-white shadow-lg transition-all duration-300 
-        group-hover:scale-110 group-active:scale-95
-        bg-gradient-to-br ${colorClass}
-        border border-white/20 dark:border-white/10
-      `}>
-        {/* Glow extern (ombra de color) */}
-        <div className={`absolute inset-0 rounded-2xl blur-xl opacity-40 group-hover:opacity-70 transition-opacity bg-inherit`} />
-        
-        {/* Icona */}
-        <div className="relative z-10 drop-shadow-md">
-            <Icon size={24} strokeWidth={2.5} />
-        </div>
-        
-        {/* Brillantor "Glossy" superior */}
-        <div className="absolute inset-x-0 top-0 h-[50%] bg-gradient-to-b from-white/20 to-transparent rounded-t-2xl pointer-events-none" />
-      </div>
-
-      <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
-        {label}
-      </span>
-    </button>
-  );
+  const actions = [
+    { icon: Users, label: 'Grup', onClick: onOpenGroup, color: 'bg-indigo-500' },
+    { icon: History, label: 'Activitat', onClick: onOpenActivity, color: 'bg-orange-500' },
+    { icon: FileText, label: 'PDF', onClick: onExportPDF, color: 'bg-sky-600' },
+    { icon: Share2, label: 'Invitar', onClick: onOpenShare, color: 'bg-emerald-600' }
+  ];
 
   return (
-    <header className="flex flex-col pt-4 pb-8 gap-8 overflow-visible relative z-30">
-      
-      {/* --- TOP NAVIGATION --- */}
-      <div className="flex items-center justify-between px-5">
-        <Link 
-            to="/" 
-            className="w-10 h-10 flex items-center justify-center -ml-2 rounded-full text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all active:scale-90"
-        >
-          <ArrowLeft size={24} strokeWidth={2.5} />
+    <header className="pb-4">
+      <nav className="flex items-center justify-between py-2">
+        <Link to="/" aria-label="Tornar a l'inici" title="Tornar a l'inici" className={`w-11 h-11 -ml-2.5 flex items-center justify-center rounded-full transition-colors ${navIcon}`}>
+          <ArrowLeft size={24} strokeWidth={2.25} />
         </Link>
-
         <div className="flex items-center gap-2">
-            <NavButton onClick={toggleTheme}>
-                {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-            </NavButton>
-            <NavButton onClick={onOpenSettings}>
-                <Settings size={20} />
-            </NavButton>
+          <ThemeToggle className={navButton} />
+          <button type="button" onClick={onOpenSettings} aria-label="Configuració del grup" title="Configuració del grup"
+            className={`w-11 h-11 flex items-center justify-center rounded-full transition-colors ${navButton}`}>
+            <Settings size={20} strokeWidth={2.25} />
+          </button>
         </div>
+      </nav>
+
+      <section aria-label="Resum" className="px-5 py-5 sm:py-6 flex flex-col items-center text-center rounded-[2rem] bg-cacau dark:bg-cacau-light text-clar">
+        <h1 className="font-bold leading-snug text-balance text-clar/90 [overflow-wrap:anywhere]">{name}</h1>
+
+        <p className={`mt-2.5 flex items-start justify-center font-display font-black leading-none tracking-[-0.05em] whitespace-nowrap text-white ${getTotalSize(digits)}`}>
+          <span className="sr-only">{total}</span>
+          <span aria-hidden="true" className="mr-[0.3em] mt-[0.12em] text-[0.42em] font-bold text-clar/60">{currency.symbol}</span>
+          <span aria-hidden="true">{digits}</span>
+        </p>
+        <p className="mt-1.5 text-sm text-clar/75">{isFiltered ? 'Total filtrat' : 'Despesa total'}</p>
+
+        {(isOwed || owes) && (
+          <p className={`mt-3.5 py-1.5 pl-1.5 pr-4 flex items-center gap-2.5 rounded-full ${isOwed ? 'bg-emerald-500/25' : 'bg-rose-500/25'}`}>
+            <span className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-white ${isOwed ? 'bg-emerald-600' : 'bg-rose-500'}`}>
+              <BalanceIcon size={18} strokeWidth={2.75} aria-hidden="true" />
+            </span>
+            <span className="flex flex-wrap items-baseline gap-x-2 max-[349px]:gap-x-1.5 max-[349px]:text-sm">
+              <span>{isOwed ? 'Et deuen' : 'Has de pagar'}</span>
+              <span className="text-lg min-[350px]:text-xl leading-tight font-extrabold text-white whitespace-nowrap">{formatCurrency(toCents(Math.abs(userBalance)), currency)}</span>
+            </span>
+          </p>
+        )}
+      </section>
+
+      <div className="mt-4 px-1 sm:px-0 flex justify-between sm:justify-center sm:gap-8">
+        {actions.map(({ icon: Icon, label, onClick, color }) => (
+          <button key={label} type="button" onClick={onClick} className={`group w-[4.25rem] flex flex-col items-center gap-1 rounded-2xl ${focusRing}`}>
+            <span className={`w-[3.25rem] h-[3.25rem] flex items-center justify-center rounded-full text-white transition-transform group-hover:scale-105 group-active:scale-95 ${color}`}>
+              <Icon size={24} strokeWidth={2.25} aria-hidden="true" />
+            </span>
+            <span className="text-sm font-bold">{label}</span>
+          </button>
+        ))}
       </div>
-
-      {/* --- THE HERO CARD (Dark & Premium) --- */}
-      <div className="mx-4 relative group perspective">
-        
-        <div className="relative overflow-hidden rounded-[2.5rem] bg-slate-900 dark:bg-black shadow-2xl shadow-slate-400/40 dark:shadow-indigo-900/20 transition-all duration-500 transform group-hover:scale-[1.01]">
-            
-            {/* Background Animations */}
-            <div className="absolute top-[-50%] left-[-20%] w-[100%] h-[150%] bg-indigo-600/30 blur-[80px] rounded-full pointer-events-none opacity-60 mix-blend-screen animate-pulse" style={{ animationDuration: '4s' }} />
-            <div className="absolute bottom-[-30%] right-[-10%] w-[80%] h-[100%] bg-fuchsia-600/20 blur-[60px] rounded-full pointer-events-none opacity-50 mix-blend-screen" />
-            <div className="absolute inset-0 opacity-[0.05] bg-[url('/noise.svg')] pointer-events-none mix-blend-overlay" />
-
-            <div className="relative z-10 flex flex-col items-center py-10 px-6 text-white">
-                
-                {/* Trip Name */}
-                <div className="mb-4 flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-full border border-white/10 bg-white/5 backdrop-blur-md text-[10px] font-black uppercase tracking-widest text-white/70">
-                        {name}
-                    </span>
-                    {isFiltered && <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse shadow-[0_0_10px_rgba(129,140,248,0.8)]" />}
-                </div>
-
-                {/* Amount */}
-                <div className="flex flex-col items-center">
-                    <h1 className="text-6xl sm:text-7xl font-black tracking-tighter text-white drop-shadow-xl leading-none">
-                        <span className="text-3xl align-top font-bold tracking-normal opacity-50 mr-1.5">
-                            {currency.symbol}
-                        </span>
-                        {formatCurrency(toCents(isFiltered ? displayedTotal : totalGroupSpending), currency).replace(/[^0-9.,]/g, '')}
-                    </h1>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mt-2">
-                        Despesa Total
-                    </p>
-                </div>
-
-                {/* User Status (Only if debt/credit) */}
-                {!isSettled && (
-                    <div className="mt-8 w-full flex justify-center animate-fade-in-up">
-                        <div className={`
-                            flex items-center gap-3 pl-3 pr-5 py-2 rounded-2xl backdrop-blur-xl border transition-all
-                            ${isOwed 
-                                ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100 shadow-[0_0_20px_rgba(16,185,129,0.2)]' 
-                                : 'bg-rose-500/20 border-rose-400/30 text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.2)]'}
-                        `}>
-                            <div className={`
-                                w-8 h-8 rounded-full flex items-center justify-center shadow-lg
-                                ${isOwed ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}
-                            `}>
-                                {isOwed ? <TrendingUp size={16} strokeWidth={3} /> : <TrendingDown size={16} strokeWidth={3} />}
-                            </div>
-                            
-                            <div className="flex flex-col leading-none">
-                                <span className="text-[9px] font-bold uppercase tracking-wider opacity-80 mb-0.5">
-                                    {isOwed ? 'Et deuen' : 'Has de pagar'}
-                                </span>
-                                <span className="text-lg font-black tracking-tight tabular-nums">
-                                    {formatCurrency(toCents(Math.abs(userBalance)), currency)}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
-      </div>
-
-      {/* --- SPECTACULAR ACTION BUTTONS --- */}
-      <div className="w-full px-4 relative z-10">
-        <div className="flex justify-center gap-5 sm:gap-8 overflow-x-auto hide-scrollbar py-2">
-            
-            <ActionButton 
-                icon={Users} 
-                label="Grup" 
-                onClick={onOpenGroup} 
-                colorClass="from-indigo-500 to-violet-600 shadow-indigo-500/40"
-            />
-            
-            <ActionButton 
-                icon={History} 
-                label="Activitat" 
-                onClick={onOpenActivity} 
-                colorClass="from-amber-400 to-orange-500 shadow-orange-500/40"
-            />
-            
-            <ActionButton 
-                icon={FileText} 
-                label="PDF" 
-                onClick={onExportPDF} 
-                colorClass="from-blue-400 to-cyan-500 shadow-cyan-500/40"
-            />
-            
-            <ActionButton 
-                icon={Share2} 
-                label="Invitar" 
-                onClick={onOpenShare} 
-                colorClass="from-emerald-400 to-teal-500 shadow-emerald-500/40"
-            />
-
-        </div>
-      </div>
-
     </header>
   );
 }

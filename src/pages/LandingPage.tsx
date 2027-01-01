@@ -1,7 +1,7 @@
 // src/pages/LandingPage.tsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Loader2, LogOut, AlertTriangle } from 'lucide-react';
+import { Plus, Loader2, LogOut } from 'lucide-react';
 import { signOut, User } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
@@ -18,7 +18,7 @@ import ThemeToggle from '../components/ThemeToggle';
 import Brand from '../components/landing/Brand';
 import Welcome from '../components/landing/Welcome';
 import TripCard from '../components/landing/TripCard';
-import { navIcon } from '../components/landing/styles';
+import { navIcon } from '../components/styles';
 import AuthForm from '../components/auth/AuthForm';
 import JoinIdentityModal from '../components/modals/JoinIdentityModal';
 import { useJoinTrip } from '../hooks/useJoinTrip';
@@ -281,15 +281,15 @@ export default function LandingPage({ user }: LandingPageProps) {
               <div className="flex gap-2 sm:gap-3 whitespace-nowrap">
                 {actionState === 'idle' ? (
                   <>
-                    <Button variant="ink" haptic="light" onClick={() => setActionState('creating')} icon={Plus} className="h-14 px-4 min-[375px]:px-6 flex-1 sm:flex-none !rounded-full">
+                    <Button haptic="light" onClick={() => setActionState('creating')} icon={Plus} className="h-14 px-4 min-[375px]:px-6 flex-1 sm:flex-none">
                       Nou projecte
                     </Button>
-                    <Button variant="inkOutline" onClick={() => setActionState('joining')} className="h-14 px-4 min-[375px]:px-6 flex-1 sm:flex-none !rounded-full">
+                    <Button variant="secondary" onClick={() => setActionState('joining')} className="h-14 px-4 min-[375px]:px-6 flex-1 sm:flex-none">
                       Tinc codi
                     </Button>
                   </>
                 ) : (
-                  <Button variant="inkOutline" onClick={() => { setActionState('idle'); setInputValue(''); }} className="h-14 px-6 !rounded-full">
+                  <Button variant="secondary" onClick={() => { setActionState('idle'); setInputValue(''); }} className="h-14 px-6">
                     Cancel·lar
                   </Button>
                 )}
@@ -313,7 +313,7 @@ export default function LandingPage({ user }: LandingPageProps) {
                     value={inputValue}
                     onChange={e => setInputValue(e.target.value)}
                   />
-                  <Button type="submit" variant="ink" haptic="light" disabled={!inputValue || isSubmitting} loading={isSubmitting} className="h-14 px-6 sm:px-8 !rounded-full">
+                  <Button type="submit" haptic="light" disabled={!inputValue || isSubmitting} loading={isSubmitting} className="h-14 px-6 sm:px-8">
                     {actionState === 'creating' ? 'Crear' : 'Entrar'}
                   </Button>
                 </div>
@@ -363,45 +363,19 @@ export default function LandingPage({ user }: LandingPageProps) {
         onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
         title="Sortir del projecte"
       >
-        <div className="p-4 space-y-6">
-            <div className="bg-rose-50 dark:bg-rose-900/20 p-4 rounded-2xl flex gap-4 border border-rose-100 dark:border-rose-900/30">
-                <div className="bg-white dark:bg-rose-950 p-2 rounded-xl h-fit shadow-sm">
-                    <AlertTriangle className="text-rose-500" size={24} />
-                </div>
-                <div className="space-y-1">
-                    <h4 className="font-bold text-rose-700 dark:text-rose-300">Estàs segur?</h4>
-                    <p className="text-sm text-rose-600/80 dark:text-rose-400 leading-relaxed">
-                        Estàs a punt de sortir de <strong>"{confirmModal.tripName}"</strong>. Si encara tens deutes pendents, hauràs de resoldre'ls abans o contactar amb l'administrador.
-                    </p>
-                </div>
-            </div>
-
-            <div className="flex gap-3 pt-2">
-                <Button
-                    variant="secondary"
-                    fullWidth
-                    className="h-12"
-                    onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                >
-                    Cancel·la
-                </Button>
-                <Button
-                    variant="danger"
-                    fullWidth
-                    className="h-12"
-                    loading={isLeaving}
-                    onClick={confirmLeaveTrip}
-                >
-                    Sí, vull sortir
-                </Button>
-            </div>
+        <p className="leading-relaxed">
+          Estàs a punt de sortir de <strong>"{confirmModal.tripName}"</strong>. Si encara tens deutes pendents, hauràs de resoldre'ls abans o contactar amb l'administrador.
+        </p>
+        <div className="mt-7 grid grid-cols-2 gap-3">
+          <Button variant="secondary" className="h-14" onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}>
+            Cancel·la
+          </Button>
+          <Button variant="danger" className="h-14" loading={isLeaving} onClick={confirmLeaveTrip}>
+            Sí, vull sortir
+          </Button>
         </div>
       </Modal>
 
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-      `}</style>
     </>
   );
 }

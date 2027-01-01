@@ -34,24 +34,24 @@ class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center border border-slate-100">
-            <h2 className="text-2xl font-black text-rose-600 mb-4 tracking-tight">
+        <div className="min-h-screen flex items-center justify-center bg-clar text-cacau dark:bg-cacau-dark dark:text-clar p-4">
+          <div className="max-w-md w-full bg-white dark:bg-cacau rounded-[1.75rem] p-8 text-center">
+            <h2 className="font-display font-black text-2xl leading-tight mb-4 tracking-tight">
               Vaja! Alguna cosa ha fallat.
             </h2>
-            <p className="text-slate-500 mb-6 text-sm leading-relaxed">
+            <p className="mb-6 leading-relaxed">
               L'aplicació ha trobat un error inesperat. No pateixis, les teves dades al servidor estan segures.
             </p>
             
             {import.meta.env.DEV && this.state.error && (
-              <pre className="bg-slate-900 p-4 rounded-xl text-[10px] text-left overflow-auto mb-6 max-h-40 text-rose-400 font-mono shadow-inner">
+              <pre className="bg-cacau-dark p-4 rounded-2xl text-xs text-left overflow-auto mb-6 max-h-40 text-rose-300 font-mono">
                 {this.state.error.toString()}
               </pre>
             )}
 
             <button
               onClick={this.handleReload}
-              className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg shadow-slate-900/20 active:scale-95"
+              className="w-full h-14 px-6 rounded-full bg-cacau text-clar hover:bg-cacau-dark dark:bg-clar dark:text-cacau dark:hover:bg-white font-bold transition-colors"
             >
               Recarregar l'aplicació
             </button>

@@ -21,9 +21,9 @@ export default function Avatar({ name, photoUrl, className = '', size = 'md' }: 
 
   return (
     <div className={`
-      relative rounded-full flex items-center justify-center overflow-hidden border-2 border-white dark:border-slate-800 shadow-sm box-border shrink-0
+      relative rounded-full flex items-center justify-center overflow-hidden border-2 border-white dark:border-cacau box-border shrink-0
       ${sizeClasses[size]}
-      ${!photoUrl ? colorClasses : 'bg-slate-200 dark:bg-slate-700'}
+      ${!photoUrl ? colorClasses : 'bg-clar dark:bg-cacau-dark'}
       ${className}
     `}>
       {photoUrl ? (
@@ -39,7 +39,7 @@ export default function Avatar({ name, photoUrl, className = '', size = 'md' }: 
           }}
         />
       ) : (
-        <span className="font-bold select-none uppercase leading-none">
+        <span aria-hidden="true" className="font-bold select-none uppercase leading-none">
           {name ? name.charAt(0) : '?'}
         </span>
       )}

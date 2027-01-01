@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateBalances, calculateSettlements,} from './billingService';
+import { calculateBalances, calculateCategoryStats, calculateSettlements, calculateTotalSpending } from './billingService';
 import { TripUser, Expense, toCents, CategoryId } from '../types';
 import { ExpenseSchema } from '../utils/validation';
 import { buildDefaultShares } from '../utils/splitForm';
@@ -154,6 +154,18 @@ describe('Billing Service (Core Logic)', () => {
   // ==========================================================
   // SECCIÓ 2: CÀLCUL DE LIQUIDACIONS (DEUTES)
   // ==========================================================
+  describe('transferències', () => {
+    it('mouen diners entre dues persones sense comptar com a despesa', () => {
+      const people: TripUser[] = [{ id: 'jan', name: 'Jan' }, { id: 'toni', name: 'Toni' }, { id: 'laia', name: 'Laia' }];
+      const transfer: Expense = { id: 't', title: 'Transferència', amount: toCents(2000), payer: 'jan', category: 'transfer', involved: ['toni'], date: '2027-01-01', splitType: 'equal' };
+
+      const balances = Object.fromEntries(calculateBalances([transfer], people).map(b => [b.userId, b.amount]));
+      expect(balances).toEqual({ jan: 2000, toni: -2000, laia: 0 });
+      expect(calculateTotalSpending([transfer])).toBe(0);
+      expect(calculateCategoryStats([transfer])).toEqual([]);
+    });
+  });
+
   describe('calculateSettlements', () => {
     
     it('should generate minimal transactions to settle debts', () => {

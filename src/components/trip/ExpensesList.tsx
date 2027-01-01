@@ -1,11 +1,12 @@
 // src/components/trip/ExpensesList.tsx
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
-import { Search, Receipt, ArrowRightLeft, Paperclip, Loader2, Calendar, X, SlidersHorizontal, ArrowDownRight } from 'lucide-react'; 
+import { Search, ArrowRightLeft, Calendar, Paperclip, Loader2, X, ArrowRight } from 'lucide-react'; 
 import { CATEGORIES } from '../../utils/constants';
-import { Expense, CategoryId, TripUser, Currency, } from '../../types';
-import { formatCurrency, formatDateDisplay, isSameCalendarDay } from '../../utils/formatters';
+import { Expense, CategoryId, Payment, TripUser, Currency, } from '../../types';
+import { formatCurrency, formatDateDisplay, getPaymentMethodLabel, isSameCalendarDay } from '../../utils/formatters';
 import { describeSplit, hasSameSplit } from '../../utils/expenseParticipants';
 import PendingBadge from './PendingBadge';
+import { focusInside, focusRing, iconButton, muted, optionOff, optionOn } from '../styles';
 import { useTripExpenses, useTripMeta } from '../../context/TripContext'; 
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
 
@@ -16,6 +17,8 @@ interface ExpensesListProps {
   filterCategory: CategoryId | 'all';
   setFilterCategory: (c: CategoryId | 'all') => void;
   onEdit: (e: Expense | null) => void;
+  /** Les liquidacions surten a la llista, però no són despeses: tenen la seva finestra. */
+  onOpenPayment: (payment: Payment) => void;
   isSearching: boolean;
 }
 
@@ -26,11 +29,11 @@ const STATIC_CATEGORY_MAP = new Map<CategoryId | string, typeof CATEGORIES[0]>(
 );
 
 const ExpenseSkeleton = () => (
-  <div className="flex gap-4 p-4 animate-pulse">
-    <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex-shrink-0" />
-    <div className="flex-1 space-y-2 py-1">
-       <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
-       <div className="h-3 bg-slate-50 dark:bg-slate-900 rounded w-1/4" />
+  <div className="flex items-center gap-3 p-4 rounded-[1.5rem] bg-white/60 dark:bg-cacau animate-pulse">
+    <div className="w-11 h-11 rounded-full bg-cacau/10 dark:bg-clar/10 shrink-0" />
+    <div className="flex-1 space-y-2">
+       <div className="h-4 rounded-full bg-cacau/10 dark:bg-clar/10 w-1/2" />
+       <div className="h-3 rounded-full bg-cacau/10 dark:bg-clar/10 w-1/4" />
     </div>
   </div>
 );
@@ -44,7 +47,6 @@ interface MemoizedExpenseItemProps {
   involvedName: string;
   splitLabel: string;
   category: typeof CATEGORIES[0];
-  colorBase: string;
   isTransfer: boolean;
   isPending: boolean;
   currency: Currency;
@@ -81,7 +83,6 @@ const MemoizedExpenseItem = React.memo(({
   involvedName,
   splitLabel,
   category,
-  colorBase,
   isTransfer,
   isPending,
   currency,
@@ -91,69 +92,46 @@ const MemoizedExpenseItem = React.memo(({
   return (
     <React.Fragment>
       {showDateHeader && (
-          <li className="sticky top-[130px] z-20 pl-14 py-3">
-              <div className={`
-                  inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] uppercase tracking-widest font-bold shadow-sm backdrop-blur-md border transition-all
-                  ${isToday 
-                      ? 'bg-indigo-50/90 text-indigo-600 border-indigo-100 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-800 shadow-indigo-500/10' 
-                      : 'bg-white/90 text-slate-500 border-slate-200 dark:bg-slate-900/90 dark:text-slate-400 dark:border-slate-800'}
-              `}>
-                  <Calendar size={11} strokeWidth={2.5} />
-                  {displayDate}
-              </div>
-          </li>
+        <li className="pt-4 first:pt-0">
+          <h3 className={`flex items-center gap-1.5 text-sm font-bold ${muted}`}>
+            <Calendar size={15} strokeWidth={2.25} aria-hidden="true" />
+            {isToday ? 'Avui' : displayDate}
+          </h3>
+        </li>
       )}
 
-      <li className="group relative pl-3 pr-1">
-          <div className={`
-              absolute left-[23px] top-7 w-2.5 h-2.5 rounded-full border-[3px] bg-white dark:bg-slate-950 z-10 transition-all duration-300 group-hover:scale-125
-              ${isTransfer ? 'border-emerald-400' : `border-slate-300 dark:border-slate-600 group-hover:border-${colorBase}-500`}
-          `} />
+      <li className="relative">
+        {/* Punt de la línia del temps */}
+        <span aria-hidden="true" className={`absolute top-1/2 -mt-[7px] -left-[29px] sm:-left-[37px] w-3.5 h-3.5 rounded-full border-[3px] bg-clar dark:bg-cacau-dark ${isTransfer ? 'border-emerald-600 dark:border-emerald-400' : 'border-indigo-300 dark:border-[#8a6558]'}`} />
+        <button 
+          type="button"
+          onClick={() => { trigger('light'); onEdit(expense); }}
+          className={`w-full text-left p-3 sm:p-3.5 rounded-[1.25rem] border-2 border-transparent bg-white dark:bg-cacau hover:border-cacau dark:hover:border-clar transition-colors ${focusInside}`}
+        >
+          <span className="flex items-center gap-3">
+            <span className={`w-11 h-11 shrink-0 flex items-center justify-center rounded-[0.875rem] ${category.color}`}>
+              {isTransfer ? <ArrowRightLeft size={20} strokeWidth={2.25} /> : <category.icon size={20} strokeWidth={2.25} />}
+            </span>
 
-          <button 
-              type="button"
-              onClick={() => { trigger('light'); onEdit(expense); }}
-              className="w-full text-left pl-11 relative"
-          >
-              <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-lg hover:shadow-slate-200/40 dark:hover:shadow-none transition-all duration-300 active:scale-[0.99] group-hover:border-slate-200 dark:group-hover:border-slate-700 relative overflow-hidden">
-                  
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-50/50 to-transparent dark:via-white/5 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 pointer-events-none" />
+            {/* Si l'import és llarg i la pantalla estreta, baixa a sota del títol */}
+            <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex-1 basis-28 min-w-0">
+              <span className="font-bold leading-snug line-clamp-2 [overflow-wrap:anywhere]">{expense.title}</span>
+              <span className={`mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm ${muted}`}>
+                <span className="[overflow-wrap:anywhere]">{payerName}</span>
+                {isTransfer && <><ArrowRight size={14} strokeWidth={2.25} role="img" aria-label="paga a" /><span className="[overflow-wrap:anywhere]">{involvedName}</span></>}
+                {splitLabel && <span>· {splitLabel}</span>}
+                {expense.receiptUrl && <Paperclip size={14} role="img" aria-label="Amb rebut" />}
+              </span>
+            </span>
 
-                  <div className="flex items-start justify-between gap-3 relative z-10">
-                      <div className="flex items-start gap-3 overflow-hidden">
-                          <div className={`
-                              w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm transition-colors duration-300
-                              ${isTransfer 
-                                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' 
-                                  : `bg-${colorBase}-50 text-${colorBase}-600 dark:bg-${colorBase}-900/20 dark:text-${colorBase}-400 group-hover:bg-${colorBase}-100 dark:group-hover:bg-${colorBase}-900/30`
-                              }
-                          `}>
-                              {isTransfer ? <ArrowRightLeft size={20} strokeWidth={2} /> : <category.icon size={20} strokeWidth={2} />}
-                          </div>
-                          
-                          <div className="min-w-0 py-0.5">
-                              <h4 className="font-bold text-slate-800 dark:text-slate-100 text-sm truncate leading-tight mb-1 group-hover:text-indigo-500 transition-colors">
-                                  {expense.title}
-                              </h4>
-                              <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 font-medium">
-                                  <span className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide font-bold">{payerName}</span>
-                                  {isTransfer && <ArrowDownRight size={10} />}
-                                  {isTransfer && <span className="truncate max-w-[100px] opacity-80">{involvedName}</span>}
-                                  {expense.receiptUrl && <Paperclip size={10} className="text-indigo-400" />}
-                              </div>
-                              {splitLabel && <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">{splitLabel}</p>}
-                          </div>
-                      </div>
-
-                      <div className="flex flex-col items-end py-1">
-                          <span className={`font-black text-lg tracking-tighter tabular-nums ${isTransfer ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}`}>
-                              {formatCurrency(expense.amount, currency)}
-                          </span>
-                      </div>
-                  </div>
-                  {isPending && <PendingBadge />}
-              </div>
-          </button>
+            <span className={`font-extrabold tabular-nums whitespace-nowrap ${isTransfer ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+              {formatCurrency(expense.amount, currency)}
+            </span>
+            </span>
+          </span>
+          {isPending && <PendingBadge />}
+        </button>
       </li>
     </React.Fragment>
   );
@@ -166,6 +144,7 @@ export default function ExpensesList({
   filterCategory, 
   setFilterCategory,
   onEdit,
+  onOpenPayment,
   isSearching
 }: ExpensesListProps) {
   const { tripData } = useTripMeta(); 
@@ -188,7 +167,7 @@ export default function ExpensesList({
 const mergedExpenses = useMemo(() => {
   const tripPayments = tripData?.payments || [];
   const mappedPayments: Expense[] = tripPayments.map(p => {
-      const methodLabel = p.method === 'bizum' ? 'Bizum' : p.method === 'transfer' ? 'Transferència' : p.method === 'card' ? 'Targeta' : 'Efectiu';
+      const methodLabel = getPaymentMethodLabel(p.method);
       return {
           id: p.id,
           title: `Liquidació (${methodLabel})`,
@@ -250,96 +229,63 @@ const mergedExpenses = useMemo(() => {
   };
 
   return (
-    <div className="flex flex-col h-full min-h-[50vh] pb-32 relative"> 
+    <div className="min-h-[50vh] pb-28"> 
       
-      {/* --- FILTER BAR (Glass) --- */}
-      <div className="sticky top-0 z-40 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-xl pb-3 pt-1 transition-colors border-b border-slate-200/30 dark:border-slate-800/30">
-        <div className="px-1 flex flex-col gap-3">
-            
-            <div className="relative group px-1">
-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors pointer-events-none" />
-                <input 
-                    type="text"
-                    placeholder="Buscar..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-10 h-11 bg-white dark:bg-slate-900 border-none rounded-2xl shadow-sm shadow-slate-200/50 dark:shadow-none focus:ring-2 focus:ring-indigo-500/20 placeholder:text-slate-400 text-sm font-medium transition-all"
-                />
-                {searchQuery && (
-                    <button 
-                        onClick={() => { trigger('light'); setSearchQuery(''); }}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-indigo-500 transition-colors"
-                    >
-                        <X size={14} strokeWidth={3} />
-                    </button>
-                )}
-            </div>
-            
-            <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1 px-1">
-                <button
-                    onClick={() => handleCategoryClick('all')}
-                    className={`
-                        flex items-center gap-1.5 px-4 py-2 rounded-full whitespace-nowrap transition-all text-[11px] font-bold select-none border shadow-sm
-                        ${filterCategory === 'all'
-                            ? 'bg-slate-800 text-white border-slate-800 dark:bg-white dark:text-slate-950' 
-                            : 'bg-white dark:bg-slate-900 border-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}
-                    `}
-                >
-                    <SlidersHorizontal size={12} strokeWidth={2.5} /> Tots
-                </button>
-                
-                {CATEGORIES.filter(c => c.id !== 'all').map(cat => {
-                    const isActive = filterCategory === cat.id;
-                    const colorBase = cat.color.split('-')[1]; 
-                    return (
-                        <button
-                            key={cat.id}
-                            onClick={() => handleCategoryClick(cat.id)}
-                            className={`
-                                flex items-center gap-1.5 px-4 py-2 rounded-full whitespace-nowrap transition-all text-[11px] font-bold select-none border shadow-sm
-                                ${isActive 
-                                    ? `bg-${colorBase}-500 text-white border-${colorBase}-500 shadow-${colorBase}-500/20` 
-                                    : 'bg-white dark:bg-slate-900 border-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}
-                            `}
-                        >
-                            <cat.icon size={12} strokeWidth={2.5} />
-                            {cat.label}
-                        </button>
-                    );
-                })}
-            </div>
+      {/* Cerca i categories: es queden a dalt en baixar */}
+      <div className="sticky top-0 z-40 -mx-5 md:mx-0 pt-2 pb-4 bg-clar dark:bg-cacau-dark">
+        <div className="relative mx-5 md:mx-0">
+          <Search size={20} strokeWidth={2.25} className="absolute left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input 
+            type="text"
+            aria-label="Buscar despeses"
+            placeholder="Buscar..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full h-12 pl-[3.25rem] pr-12 rounded-[1.0625rem] bg-white dark:bg-cacau border-2 border-transparent font-bold outline-none transition-colors focus:border-cacau dark:focus:border-clar placeholder:font-normal placeholder:text-cacau/75 dark:placeholder:text-clar/75"
+          />
+          {searchQuery && (
+            <button type="button" aria-label="Esborrar la cerca" onClick={() => { trigger('light'); setSearchQuery(''); }} className={`absolute right-1 top-0.5 ${iconButton}`}>
+              <X size={18} strokeWidth={2.25} />
+            </button>
+          )}
+        </div>
+        
+        <div role="group" aria-label="Categories" className="mt-2.5 flex gap-2 overflow-x-auto no-scrollbar px-5 md:-mx-1 md:px-1 -my-1 py-1">
+          {CATEGORIES.map(cat => {
+            const isActive = filterCategory === cat.id;
+            return (
+              <button key={cat.id} type="button" aria-pressed={isActive} onClick={() => handleCategoryClick(cat.id)}
+                className={`h-10 px-4 shrink-0 flex items-center gap-2 rounded-full whitespace-nowrap text-sm font-bold select-none transition-colors ${focusRing} ${isActive ? optionOn : `bg-white dark:bg-cacau ${optionOff}`}`}>
+                <cat.icon size={16} strokeWidth={2.25} aria-hidden="true" />
+                {cat.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* --- TIMELINE LIST --- */}
-      <main className="flex-1 pt-4 relative">
-        <div className="absolute left-[27px] top-0 bottom-0 w-px bg-gradient-to-b from-slate-200 via-slate-200 to-transparent dark:from-slate-800 dark:via-slate-800 z-0" />
-
+      {/* Línia del temps */}
+      <div className={mergedExpenses.length > 0 ? 'relative pl-8 sm:pl-10 before:absolute before:left-[9px] before:top-1 before:bottom-0 before:w-0.5 before:bg-indigo-200 dark:before:bg-cacau-light' : ''}>
         {isSearching && mergedExpenses.length === 0 ? (
-           <div className="space-y-4 pt-4 pl-14 pr-4">
+           <div className="space-y-2">
              {Array.from({ length: 3 }).map((_, i) => <ExpenseSkeleton key={i} />)}
            </div>
         ) : mergedExpenses.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 text-center animate-fade-in pl-0">
-                <div className="w-20 h-20 bg-slate-50 dark:bg-slate-900 rounded-full flex items-center justify-center mb-4 border border-slate-100 dark:border-slate-800">
-                    <Receipt className="w-8 h-8 text-slate-300 dark:text-slate-600" strokeWidth={1.5} />
-                </div>
-                <p className="text-sm font-medium text-slate-400">
-                    {searchQuery ? "No s'ha trobat res." : "Cap despesa encara."}
-                </p>
-            </div>
+            <p className="py-16 px-6 text-center text-lg rounded-[1.75rem] border-2 border-dashed border-cacau/25 dark:border-clar/25">
+              {searchQuery ? "No s'ha trobat res." : "Cap despesa encara."}
+            </p>
         ) : (
-            <ul className="space-y-4 relative z-10">
+            <ul className="space-y-2.5">
               {visibleExpenses.map((expense, index) => {
                   const category = STATIC_CATEGORY_MAP.get(expense.category) || CATEGORIES[0];
                   const isTransfer = expense.category === 'transfer';
                   const payerName = getUserName(expense.payer);
-                  const colorBase = category.color.split('-')[1];
 
                   const showDateHeader = index === 0 || expense.date !== visibleExpenses[index - 1].date;
                   const displayDate = formatDateDisplay(expense.date);
                   const isToday = isSameCalendarDay(expense.date, new Date());
                   
+                  const payment = isTransfer ? tripData.payments?.find(p => p.id === expense.id) : undefined;
                   const involvedName = isTransfer && expense.involved[0] ? getUserName(expense.involved[0]) : '';
 
                   return (
@@ -353,11 +299,10 @@ const mergedExpenses = useMemo(() => {
                           involvedName={involvedName}
                           splitLabel={describeSplit(expense, tripData.users)}
                           category={category}
-                          colorBase={colorBase}
                           isTransfer={isTransfer}
                           isPending={pendingIds.has(String(expense.id))}
                           currency={currency}
-                          onEdit={onEdit}
+                          onEdit={payment ? () => onOpenPayment(payment) : onEdit}
                           trigger={trigger as (type: string) => void}
                       />
                   );
@@ -367,10 +312,10 @@ const mergedExpenses = useMemo(() => {
         
         {hasMore && !isSearching && (
           <div ref={observerTarget} className="h-24 flex items-center justify-center w-full pt-4">
-             <Loader2 className="w-6 h-6 animate-spin text-slate-300" />
+             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

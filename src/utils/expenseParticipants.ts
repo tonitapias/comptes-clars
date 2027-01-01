@@ -19,7 +19,16 @@ const MODE_LABELS: Record<SplitMode, string> = {
   percent: ' · en %'
 };
 
-const isTransfer = (expense: Expense): boolean => expense.category === SPECIAL_CATEGORIES.TRANSFER;
+export const isTransfer = (expense: Pick<Expense, 'category'>): boolean => expense.category === SPECIAL_CATEGORIES.TRANSFER;
+
+/**
+ * Qui rep els diners en obrir el formulari d'una transferència. Buit si s'ha de triar:
+ * n'hi ha més d'un de possible o, en una d'antiga, s'havia repartit entre uns quants.
+ */
+export const getInitialReceiver = (expense: Expense | null, users: TripUser[], payerId: UserId): UserId => {
+  const candidates = expense && isTransfer(expense) ? expense.involved : users.map(u => u.id).filter(id => id !== payerId);
+  return candidates.length === 1 && candidates[0] !== payerId ? candidates[0] : '';
+};
 
 /** Participants que paguen alguna part de la despesa (mateix criteri que el motor de càlcul). */
 export const getParticipantIds = (expense: Expense, users: TripUser[]): Set<UserId> => {

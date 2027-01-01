@@ -38,7 +38,7 @@ export default function TripCard({ trip, currentUser, onNavigate, onLeave }: Tri
             <div className="flex items-center justify-between mt-auto pt-6">
                 <div className="flex -space-x-2">
                     {activeUsers.slice(0, 3).map((u, i) => (
-                        <Avatar key={i} name={u.name} photoUrl={u.photoUrl} size="sm" className="dark:border-cacau" />
+                        <Avatar key={i} name={u.name} photoUrl={u.photoUrl} size="sm" />
                     ))}
                     {activeUsers.length > 3 && (
                         <div className="w-8 h-8 rounded-full border-2 border-white dark:border-cacau bg-clar text-cacau dark:bg-cacau-dark dark:text-clar flex items-center justify-center text-xs font-bold">

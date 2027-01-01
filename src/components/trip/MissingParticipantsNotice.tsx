@@ -1,6 +1,7 @@
 import { UserPlus } from 'lucide-react';
 import { MissingParticipant } from '../../utils/expenseParticipants';
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
+import { focusRing } from '../styles';
 
 interface MissingParticipantsNoticeProps {
   missing: MissingParticipant[];
@@ -14,25 +15,19 @@ export default function MissingParticipantsNotice({ missing, onReview }: Missing
   return (
     <section
       aria-label="Participants que falten a algunes despeses"
-      className="mb-4 rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-900/10 p-4"
+      className="mb-2 py-2 pl-4 pr-2 rounded-[1.25rem] bg-amber-100 text-amber-950 dark:bg-amber-500/20 dark:text-amber-200"
     >
-      <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300">
-        Falta gent a algunes despeses
-      </h3>
-      <ul className="mt-2 divide-y divide-amber-200/60 dark:divide-amber-900/40">
+      <ul className="space-y-2">
         {missing.map(({ user, expenses }) => (
-          <li key={user.id} className="flex items-center justify-between gap-3 py-2">
-            <p className="min-w-0 text-xs text-amber-800/80 dark:text-amber-200/70 break-words">
-              <strong className="font-bold text-amber-900 dark:text-amber-200">{user.name}</strong>{' '}
+          <li key={user.id} className="flex items-center justify-between gap-3">
+            <p className="min-w-0 break-words leading-snug">
+              <strong className="font-bold">{user.name}</strong>{' '}
               no surt a {expenses.length === 1 ? '1 despesa' : `${expenses.length} despeses`}
             </p>
-            <button
-              type="button"
-              onClick={() => { trigger('light'); onReview(user.id); }}
-              aria-label={`Afegir ${user.name} a les despeses`}
-              className="shrink-0 h-10 px-4 flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-amber-950 text-xs font-black active:scale-95 transition-all"
-            >
-              <UserPlus size={14} strokeWidth={3} /> Afegir
+            <button type="button" onClick={() => { trigger('light'); onReview(user.id); }} aria-label={`Afegir ${user.name} a les despeses`}
+              className={`shrink-0 h-11 px-4 flex items-center gap-2 rounded-[0.875rem] bg-amber-500 hover:bg-amber-400 text-cacau-dark text-sm font-bold transition-colors ${focusRing}`}>
+              <UserPlus size={17} strokeWidth={2.25} aria-hidden="true" />
+              Afegir
             </button>
           </li>
         ))}

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import ThemeToggle from '../ThemeToggle';
 import Brand from './Brand';
 import WelcomeExample from './WelcomeExample';
-import { focusRing, navIcon } from './styles';
+import { focusRing, navIcon } from '../styles';
 
 interface WelcomeProps {
   onCreateGroup: () => void;
