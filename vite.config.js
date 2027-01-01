@@ -61,6 +61,14 @@ export default defineConfig({
             type: 'image/png',
             purpose: 'maskable'
           }
+        ],
+        // Surten a la finestra d'instal·lar l'app. Són les mateixes del README.
+        screenshots: [
+          { src: 'captures/mobil-despeses.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Les despeses del grup' },
+          { src: 'captures/mobil-balanc.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'En què heu gastat' },
+          { src: 'captures/mobil-saldar.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Qui ha de pagar a qui' },
+          { src: 'captures/pc-despeses.png', sizes: '2560x1600', type: 'image/png', form_factor: 'wide', label: 'Les despeses del grup' },
+          { src: 'captures/pc-balanc.png', sizes: '2560x1600', type: 'image/png', form_factor: 'wide', label: 'En què heu gastat' }
         ]
       }
     })

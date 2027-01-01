@@ -10,6 +10,12 @@ Aplicació web per repartir les despeses d'un viatge, un sopar o qualsevol grup:
 ![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%2B%20Auth-FFCA28?logo=firebase&logoColor=black)
 [![Llicència](https://img.shields.io/badge/Llic%C3%A8ncia-MIT-blue)](./LICENSE)
 
+<p align="center">
+  <img src="./public/captures/mobil-despeses.png" width="30%" alt="Llista de despeses d'un grup, amb el total i el que et toca pagar">
+  <img src="./public/captures/mobil-balanc.png" width="30%" alt="Balanç: en què ha gastat el grup, amb una barra per categoria">
+  <img src="./public/captures/mobil-saldar.png" width="30%" alt="Saldar: qui ha de pagar a qui i quant">
+</p>
+
 ## Com s'utilitza
 
 1. **Crea un grup.** Comença en euros; mentre no hi hagi despeses, als ajustos pots triar USD, GBP, JPY o MXN.
@@ -39,12 +45,13 @@ Per exemple, una casa de 400 € per a en Toni, en Pere (que ve amb la parella) 
 - **Quatre maneres de repartir:** a parts iguals, amb imports exactes, per parts o per percentatges, entre tothom o només entre alguns.
 - **Qui apunta la despesa surt com a pagador.** Si l'ha pagada algú altre, només cal canviar-ho.
 - **Entre qui es reparteix**, visible a cada despesa: «entre tots» o «entre 2 de 3».
-- **Categories, cerca i filtres**, amb el total de cada categoria.
+- **En què s'ha gastat.** A «Balanç» hi ha una barra per categoria, que s'obre per veure'n les despeses. A la llista es pot cercar i filtrar.
+- **Diners entre participants.** Si algú en deixa o en torna a un altre, s'apunta com a «Transferència», amb qui paga i qui ho rep. Mou els saldos, però no compta com a despesa del grup.
 
 ### Saldar comptes
 
-- **Pocs pagaments.** L'app agrupa els deutes i proposa, com a màxim, un pagament menys que participants.
-- **Pagaments fets.** Es marquen com a efectiu, Bizum, banc o altres, i es poden anul·lar.
+- **Pocs pagaments.** L'app agrupa els deutes i proposa, com a màxim, un pagament menys que participants. Els teus surten primer.
+- **Pagaments fets.** Es marquen com a efectiu, Bizum, banc o altres. Queden a la llista de despeses, on es poden consultar i anul·lar.
 - **Informe en PDF** amb el resum, els balanços, els pagaments pendents i el detall de cada moviment.
 
 ### El dia a dia
@@ -96,7 +103,7 @@ I el codi:
 
 ```text
 src/
-├── assets/       # Lletra de la portada i de l'inici
+├── assets/       # Lletra dels títols i dels totals
 ├── components/   # Interfície: peces comunes, auth/, landing/, modals/ i trip/
 ├── config/       # Firebase, rutes de Firestore, regles de negoci i textos
 ├── constants/    # Textos de la interfície
@@ -107,6 +114,7 @@ src/
 ├── types/        # Tipus de dades
 └── utils/        # Repartiment, convidats, validació, formats i PDF
 
+public/           # Icones i captures
 firestore.rules   # Regles de seguretat
 firestore-tests/  # Proves de les regles
 ```
