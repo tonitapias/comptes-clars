@@ -9,15 +9,16 @@ import { LITERALS } from '../../constants/literals';
 import { PaymentMethodId } from '../../types';
 import { getSelectableUsers } from '../../utils/participants';
 import { MissingParticipant } from '../../utils/expenseParticipants';
+import { loadChunk } from '../../utils/loadChunk';
 
 // Carregues asíncrones optimitzades
-const ExpenseModal = React.lazy(() => import('../modals/ExpenseModal'));
-const GroupModal = React.lazy(() => import('../modals/GroupModal'));
-const ActivityModal = React.lazy(() => import('../modals/ActivityModal'));
-const TripSettingsModal = React.lazy(() => import('./modals/TripSettingsModal'));
-const TripSettleModal = React.lazy(() => import('./modals/TripSettleModal'));
-const AddToExpensesModal = React.lazy(() => import('./modals/AddToExpensesModal'));
-const ConfirmActionModal = React.lazy(() => import('../modals/ConfirmActionModal'));
+const ExpenseModal = React.lazy(() => loadChunk(() => import('../modals/ExpenseModal')));
+const GroupModal = React.lazy(() => loadChunk(() => import('../modals/GroupModal')));
+const ActivityModal = React.lazy(() => loadChunk(() => import('../modals/ActivityModal')));
+const TripSettingsModal = React.lazy(() => loadChunk(() => import('./modals/TripSettingsModal')));
+const TripSettleModal = React.lazy(() => loadChunk(() => import('./modals/TripSettleModal')));
+const AddToExpensesModal = React.lazy(() => loadChunk(() => import('./modals/AddToExpensesModal')));
+const ConfirmActionModal = React.lazy(() => loadChunk(() => import('../modals/ConfirmActionModal')));
 
 const LazyModal = ({ isOpen, children }: { isOpen: boolean, children: React.ReactNode }) => {
   const [hasMounted, setHasMounted] = useState(isOpen);

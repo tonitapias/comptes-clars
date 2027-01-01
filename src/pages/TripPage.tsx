@@ -21,6 +21,7 @@ import { useTripFilters } from '../hooks/useTripFilters';
 import { useTripMutations } from '../hooks/useTripMutations';
 import { CURRENCIES } from '../utils/constants';
 import { findMissingParticipants } from '../utils/expenseParticipants';
+import { loadChunk } from '../utils/loadChunk';
 import { CategoryId, unbrand } from '../types';
 
 interface TripPageProps {
@@ -105,7 +106,7 @@ function TripView() {
     if (!tripData) return;
     const { currency = CURRENCIES[0] } = tripData;
     // Import dinàmic: jsPDF només es descarrega quan l'usuari exporta de debò.
-    const { generatePDF } = await import('../utils/exportPdf');
+    const { generatePDF } = await loadChunk(() => import('../utils/exportPdf'));
     // Fixem que li passem `tripData.payments` just abans de `balances`
     generatePDF(tripData.name, expenses, tripData.payments || [], visibleBalances, settlements, tripData.users, currency.symbol);
   };

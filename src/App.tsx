@@ -10,11 +10,12 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { useTheme } from './hooks/useTheme';
 import { Footer } from './components/Footer';
 import { useAuth } from './context/AuthContext';
+import { loadChunk } from './utils/loadChunk';
 
 // [MILLORA RISC ZERO]: Importacions dinàmiques (Lazy Loading)
-const LandingPage = lazy(() => import('./pages/LandingPage'));
-const TripPage = lazy(() => import('./pages/TripPage'));
-const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const LandingPage = lazy(() => loadChunk(() => import('./pages/LandingPage')));
+const TripPage = lazy(() => loadChunk(() => import('./pages/TripPage')));
+const PrivacyPage = lazy(() => loadChunk(() => import('./pages/PrivacyPage')));
 
 // [MILLORA RISC ZERO]: Hem extret LoadingScreen FORA del component App.
 // Definir components dins d'altres components és un anti-patró greu a React, 
