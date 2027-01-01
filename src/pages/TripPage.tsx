@@ -47,7 +47,7 @@ export default function TripPageWrapper({ user }: TripPageProps) {
 }
 
 function TripView() {
-  const { tripData, loading, error, currentUser, isMember, needsToJoin, isOffline } = useTripMeta();
+  const { tripData, loading, error, currentUser, isMember, needsToJoin, isMissing, isOffline } = useTripMeta();
   const { expenses } = useTripExpenses(); 
 
   const modals = useTripModals();
@@ -155,11 +155,17 @@ function TripView() {
   }
 
   if (error || !tripData) {
+    const [title, text] = isMissing
+      ? ["Aquest grup no existeix", "Potser l'han eliminat, o l'enllaç no s'ha copiat sencer."]
+      : isOffline
+        ? ["Ara no es pot obrir el grup", "Sense connexió només es poden obrir els grups que ja has vist en aquest dispositiu."]
+        : ["No s'ha pogut obrir el grup", error || "Torna-ho a provar d'aquí a una estona."];
+
     return (
       <div className="min-h-[80vh] flex flex-col items-center justify-center gap-8 p-6 text-center">
         <div>
-            <h1 className="font-display font-black text-3xl sm:text-4xl leading-[1.1] tracking-[-0.03em]">Viatge no trobat</h1>
-            <p className="mt-4 text-lg max-w-sm mx-auto">{error || "No s'ha pogut carregar la informació del viatge."}</p>
+            <h1 className="font-display font-black text-3xl sm:text-4xl leading-[1.1] tracking-[-0.03em] text-balance">{title}</h1>
+            <p className="mt-4 text-lg max-w-sm mx-auto text-balance">{text}</p>
         </div>
         <Button variant="secondary" onClick={handleReturnHome} className="h-14 px-8">Tornar a l'inici</Button>
       </div>

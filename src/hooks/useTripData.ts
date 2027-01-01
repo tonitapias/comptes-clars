@@ -100,7 +100,7 @@ function tripDataReducer(state: TripDataState, action: TripDataAction): TripData
         ...state,
         rawTripData: action.payload,
         isTripConfirmed: action.isConfirmed,
-        error: action.payload ? null : "Grup no trobat",
+        error: null,
         loadStatus: { ...state.loadStatus, trip: true }
       };
     case 'TRIP_ERROR':
@@ -228,6 +228,11 @@ export function useTripData(tripId: string | undefined, uid: string | undefined)
   // Amb la còpia local no n'hi ha prou: podria ser anterior a la unió d'aquest usuari.
   const needsToJoin = !!uid && !!state.rawTripData && !isMember && (state.accessDenied || state.isTripConfirmed);
 
+  // Si el grup no existeix, el servidor en denega les despeses i no s'acabarien de carregar
+  // mai. La denegació també ho confirma quan el document surt de la còpia local, perquè
+  // llavors Firestore no torna a avisar. Sense connexió no es pot saber, i no es dona per fet.
+  const isMissing = state.loadStatus.trip && !state.error && !state.rawTripData && (state.isTripConfirmed || state.accessDenied);
+
   // Firestore dona per acabada una subscripció denegada: quan la persona s'uneix, cal
   // tornar-la a obrir. Només en passar de no-membre a membre, per no entrar en bucle si
   // el servidor continués denegant l'accés per un altre motiu.
@@ -243,9 +248,9 @@ export function useTripData(tripId: string | undefined, uid: string | undefined)
   }, [needsToJoin, isMember]);
 
   const loading = useMemo(() => {
-    if (needsToJoin) return false;
+    if (needsToJoin || isMissing || state.error) return false;
     return !state.loadStatus.trip || !state.loadStatus.expenses || !state.loadStatus.payments;
-  }, [state.loadStatus, needsToJoin]);
+  }, [state.loadStatus, state.error, needsToJoin, isMissing]);
 
   const tripData = useMemo(() => {
     if (!state.rawTripData) return null;
@@ -268,6 +273,7 @@ export function useTripData(tripId: string | undefined, uid: string | undefined)
     pendingIds,
     isMember,
     needsToJoin,
+    isMissing,
     loading, 
     error: state.error, 
     isOffline 
