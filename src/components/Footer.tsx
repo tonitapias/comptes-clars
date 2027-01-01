@@ -12,7 +12,7 @@ export function Footer() {
     <footer className="w-full py-6 text-center bg-clar dark:bg-cacau-dark -mt-px relative">
       <div className="flex flex-col items-center justify-center gap-1">
         <p className={`text-xs font-medium ${muted}`}>
-          Comptes Clars by <span className="font-bold text-cacau dark:text-clar">Toni</span>
+          Comptes Clars
         </p>
         <p className={`text-[10px] font-mono ${muted}`}>
           v{pkg.version} • © {currentYear}

@@ -19,7 +19,7 @@ const ExternalLink = ({ href, children }: { href: string; children: ReactNode })
 );
 
 const ContactEmail = () => LEGAL.CONTACT_EMAIL
-  ? <a href={`mailto:${LEGAL.CONTACT_EMAIL}`} className="font-bold text-primary dark:text-indigo-400 underline break-all">{LEGAL.CONTACT_EMAIL}</a>
+  ? <a href={`mailto:${LEGAL.CONTACT_EMAIL}`} className="font-bold text-primary dark:text-indigo-400 underline [overflow-wrap:anywhere]">{LEGAL.CONTACT_EMAIL}</a>
   : <strong className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">[PENDENT: correu de contacte]</strong>;
 
 export default function PrivacyPage() {
