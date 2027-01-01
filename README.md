@@ -37,6 +37,7 @@ Per exemple, una casa de 400 € per a en Toni, en Pere (que ve amb la parella) 
 ### Despeses
 
 - **Quatre maneres de repartir:** a parts iguals, amb imports exactes, per parts o per percentatges, entre tothom o només entre alguns.
+- **Qui apunta la despesa surt com a pagador.** Si l'ha pagada algú altre, només cal canviar-ho.
 - **Entre qui es reparteix**, visible a cada despesa: «entre tots» o «entre 2 de 3».
 - **Categories, cerca i filtres**, amb el total de cada categoria.
 
@@ -52,7 +53,15 @@ Per exemple, una casa de 400 € per a en Toni, en Pere (que ve amb la parella) 
 - **En temps real:** els canvis dels altres apareixen sense recarregar.
 - **Activitat:** queda anotat qui ha fet cada canvi i quan.
 - **Accés** amb Google o amb correu i contrasenya.
-- **Mode clar i fosc**, i algun *easter egg* amagat.
+- **Mode clar i fosc**, que es recorda a cada dispositiu, i algun *easter egg* amagat.
+
+### Privacitat
+
+- **Només el que cal.** Del compte es desen el nom, el correu i, si s'hi entra amb Google, la foto. Del grup, el que s'hi apunta.
+- **El correu no surt als grups.** Els altres participants només veuen el nom i la foto.
+- **Sense publicitat ni estadístiques de visites.**
+
+Hi ha tot el detall a la [política de privacitat](https://comptes-clars.vercel.app/privacitat).
 
 ## Com està fet
 
@@ -71,7 +80,7 @@ Decisions que convé conèixer abans de tocar el codi:
 - **Els diners són cèntims enters**, mai decimals. El tipus `MoneyCents` evita barrejar-los amb un número qualsevol, i els cèntims que sobren d'una divisió es reparteixen sempre igual.
 - **Un participant no és un compte.** Cada fitxa té un `id` propi i, si la persona ha entrat, el seu compte a `linkedUid`. Per això un convidat pot connectar el compte sense que es mogui cap despesa.
 - **Els canvis i la seva anotació a l'activitat es desen junts.** Unir-se, afegir convidats i vincular o desvincular comptes es fa en una transacció, perquè dues persones alhora no es quedin la mateixa fitxa.
-- **Les regles de Firestore limiten l'accés als membres.** Només ells poden llegir i escriure les despeses. Qui s'uneix pot crear la seva fitxa o quedar-se la d'un convidat lliure, i res més.
+- **Les regles de Firestore limiten l'accés als membres.** Només ells poden llegir i escriure les despeses. Qui s'uneix pot crear la seva fitxa o quedar-se la d'un convidat lliure, i res més. El grup només el pot eliminar qui n'és propietari.
 
 Les dades de cada grup:
 
@@ -87,12 +96,13 @@ I el codi:
 
 ```text
 src/
+├── assets/       # Lletra de la portada i de l'inici
 ├── components/   # Interfície: peces comunes, auth/, landing/, modals/ i trip/
 ├── config/       # Firebase, rutes de Firestore, regles de negoci i textos
 ├── constants/    # Textos de la interfície
 ├── context/      # Sessió i grup obert
 ├── hooks/        # Lectura en temps real, accions i formularis
-├── pages/        # Inici i grup
+├── pages/        # Portada i inici, grup i privacitat
 ├── services/     # Motor de càlcul i escriptures a Firestore
 ├── types/        # Tipus de dades
 └── utils/        # Repartiment, convidats, validació, formats i PDF
@@ -181,3 +191,5 @@ Les propostes són benvingudes: obre una [incidència](https://github.com/tonita
 ## Llicència
 
 [MIT](./LICENSE) © 2026 [Toni Tapias](https://github.com/tonitapias)
+
+La lletra [Unbounded](https://github.com/googlefonts/unbounded) té la seva pròpia llicència, la [SIL Open Font License 1.1](./src/assets/fonts/unbounded-OFL.txt).
