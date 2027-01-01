@@ -1,7 +1,7 @@
 // src/services/tripService.ts
 
 import { 
-  collection, doc, updateDoc, getDocs, getDoc, setDoc, query, where, arrayUnion,
+  collection, doc, updateDoc, getDocs, getDocsFromServer, getDoc, setDoc, query, where, arrayUnion,
   FirestoreDataConverter, QueryDocumentSnapshot, SnapshotOptions, UpdateData, runTransaction, writeBatch 
 } from 'firebase/firestore'; 
 import { User } from 'firebase/auth';
@@ -10,7 +10,7 @@ import { DB_PATHS, TRIP_DOC_PREFIX } from '../config/dbPaths';
 import { Expense, TripData, Settlement, TripUser, LogEntry, Currency, Payment } from '../types';
 import { ExpenseSchema, ExpensePartialSchema, HeadcountSchema, TripUserSchema } from '../utils/validation';
 import { waitForSync, WriteOutcome } from '../utils/pendingWrites';
-import { formatHeadcount } from '../utils/participants';
+import { formatHeadcount, hasStoredEmail, removeStoredEmails } from '../utils/participants';
 import { addParticipant, canAddParticipant, getParticipantIds } from '../utils/expenseParticipants';
 import { canUnlinkAccount, claimGuest, findUserByAccount, getGuests, isNameTaken, unlinkAccount } from '../utils/guests';
 
@@ -67,6 +67,19 @@ const getPaymentsCol = (tripId: string) => collection(db, DB_PATHS.getPaymentsCo
 
 const generateId = (): string => crypto.randomUUID();
 
+// Firestore n'admet 500 per transacció.
+const MAX_DELETES_PER_TRANSACTION = 450;
+
+const cleanStoredEmails = async (tripId: string): Promise<void> => {
+  const tripRef = getTripRef(tripId);
+  await runTransaction(db, async (transaction) => {
+    const tripSnap = await transaction.get(tripRef);
+    if (!tripSnap.exists()) return;
+    const { users } = tripSnap.data();
+    if (hasStoredEmail(users)) transaction.update(tripRef, { users: removeStoredEmails(users) });
+  });
+};
+
 const createLogEntry = (message: string, action: LogEntry['action']): LogEntry => {
   const currentUser = auth.currentUser;
   const finalUserName = currentUser?.displayName || 'Algú'; 
@@ -96,7 +109,14 @@ export const TripService = {
     try {
       const q = query(tripsCol, where('memberUids', 'array-contains', uid));
       const snap = await getDocs(q);
-      return snap.docs.map(d => d.data()).filter(trip => !trip.isDeleted); 
+      const trips = snap.docs.map(d => d.data());
+
+      // En segon pla i també als arxivats: si falla, es tornarà a provar la pròxima vegada.
+      trips.filter(trip => hasStoredEmail(trip.users)).forEach(trip => {
+        cleanStoredEmails(trip.id).catch(error => console.warn("No s'ha pogut treure el correu d'un grup antic:", error));
+      });
+
+      return trips.filter(trip => !trip.isDeleted);
     } catch (error) {
       console.error("Error obtenint viatges:", error);
       throw new Error("ERRORS.FETCH_TRIPS_FAILED");
@@ -152,14 +172,24 @@ export const TripService = {
     await updateDoc(getTripRef(tripId), { isSettled });
   },
 
+  // Esborra el grup de debò: Firestore no elimina les subcol·leccions amb el document.
+  // Amb transaccions i no amb un batch perquè, sense connexió, falli en lloc de quedar
+  // pendent. El document del grup va l'últim: si un de molt gran es quedés a mitges, qui
+  // l'ha creat encara hi tindria accés per tornar-ho a provar.
   deleteTrip: async (tripId: string): Promise<void> => {
-    const log = createLogEntry(`ha arxivat el projecte`, 'settings');
-    const batch = writeBatch(db);
-    
-    batch.update(getTripRef(tripId), { isDeleted: true });
-    batch.set(doc(getLogsCol(tripId), log.id), log);
-    
-    await batch.commit();
+    const snaps = await Promise.all(
+      [getLogsCol(tripId), getPaymentsCol(tripId), getExpensesCol(tripId)].map(col => getDocsFromServer(col))
+    );
+    const refs = [
+      ...snaps.flatMap(snap => snap.docs.map(d => d.ref)),
+      doc(db, DB_PATHS.getTripDocPath(tripId))
+    ];
+
+    for (let i = 0; i < refs.length; i += MAX_DELETES_PER_TRANSACTION) {
+      await runTransaction(db, async (transaction) => {
+        refs.slice(i, i + MAX_DELETES_PER_TRANSACTION).forEach(ref => transaction.delete(ref));
+      });
+    }
   },
 
   addExpense: async (tripId: string, expense: Omit<Expense, 'id'>): Promise<WriteOutcome> => {
@@ -295,7 +325,7 @@ export const TripService = {
       const guestId = choice?.guestId;
       const newUser: TripUser = {
         id: generateId(),
-        name: user.displayName || user.email?.split('@')[0] || 'Usuari',
+        name: user.displayName || 'Usuari', // Mai el correu: el veuria tot el grup
         linkedUid: user.uid,
         isAuth: true,
         isDeleted: false,

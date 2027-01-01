@@ -77,7 +77,6 @@ export const HeadcountSchema = z.number()
 export const TripUserSchema = z.object({
   id: z.string().min(1), 
   name: z.string().trim().min(1, "El nom no pot estar buit").max(30, "El nom és massa llarg (màx 30)"),
-  email: z.string().email("L'email no és vàlid").optional().or(z.literal('')), 
   isAuth: z.boolean().optional(),
   linkedUid: z.string().optional().nullable(),
   photoUrl: z.string().url().optional().nullable(),

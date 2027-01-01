@@ -1,20 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Loader2, Mail, Lock, Eye, EyeOff, CheckCircle, AlertCircle 
+  Loader2, Mail, Lock, Eye, EyeOff, CheckCircle, AlertCircle, User as UserIcon 
 } from 'lucide-react';
 import {
   GoogleAuthProvider,
   signInWithPopup,
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  updateProfile,
   sendPasswordResetEmail
 } from 'firebase/auth';
 import { FirebaseError } from 'firebase/app';
-import { auth } from '../../config/firebase';
+import { auth, registerWithEmail } from '../../config/firebase';
+import { LEGAL } from '../../config/legal';
 
 type AuthMode = 'initial' | 'login-email' | 'signup-email';
-type ErrorField = 'none' | 'email' | 'password' | 'both';
+type ErrorField = 'none' | 'name' | 'email' | 'password' | 'both';
 
 interface AuthFormProps {
     onClose: () => void;
@@ -26,6 +25,7 @@ export default function AuthForm({ onClose, initialMode = 'initial' }: AuthFormP
   const [loginLoading, setLoginLoading] = useState(false);
   
   // Camps del formulari
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState(''); 
@@ -52,7 +52,7 @@ export default function AuthForm({ onClose, initialMode = 'initial' }: AuthFormP
         setErrorField('none');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, password, confirmPassword]);
+  }, [name, email, password, confirmPassword]);
 
   // Trigger animació shake
   const triggerError = (msg: string, field: ErrorField) => {
@@ -90,12 +90,15 @@ export default function AuthForm({ onClose, initialMode = 'initial' }: AuthFormP
 
     try {
       if (authMode === 'signup-email') {
+        if (!name.trim()) {
+            triggerError("Escriu el teu nom", 'name');
+            return;
+        }
         if (password !== confirmPassword) {
             triggerError("Les contrasenyes no coincideixen", 'password');
             return;
         }
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await updateProfile(cred.user, { displayName: email.split('@')[0] });
+        await registerWithEmail(email, password, name.trim());
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
@@ -197,6 +200,31 @@ export default function AuthForm({ onClose, initialMode = 'initial' }: AuthFormP
                 )}
 
                 <div className="space-y-3">
+                    {/* NOM (només en registrar-se) */}
+                    {authMode === 'signup-email' && (
+                        <div className="relative group animate-fade-in">
+                            <label htmlFor="auth-name" className="sr-only">El teu nom</label>
+                            <div className={`absolute left-4 top-4 pointer-events-none transition-colors ${errorField === 'name' ? 'text-rose-500' : 'text-slate-400 group-focus-within:text-indigo-500'}`}>
+                                <UserIcon size={20} aria-hidden="true"/>
+                            </div>
+                            <input 
+                                id="auth-name"
+                                name="name"
+                                type="text" 
+                                autoComplete="name"
+                                placeholder="El teu nom" 
+                                className={getInputClasses(errorField === 'name')}
+                                value={name} 
+                                onChange={e => setName(e.target.value)} 
+                                required
+                                maxLength={30}
+                                aria-invalid={errorField === 'name'}
+                                aria-describedby="auth-name-hint"
+                            />
+                            <p id="auth-name-hint" className="text-xs text-slate-400 mt-1.5 pl-1">És el que veuran els altres als grups.</p>
+                        </div>
+                    )}
+
                     {/* EMAIL */}
                     <div className="relative group">
                         <label htmlFor="auth-email" className="sr-only">Correu electrònic</label>
@@ -311,6 +339,13 @@ export default function AuthForm({ onClose, initialMode = 'initial' }: AuthFormP
                 </div>
             </form>
         )}
+
+        {/* En una pestanya nova: si no, es perdria el que s'ha escrit i el codi d'invitació */}
+        <p className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed pt-2">
+            En continuar, confirmes que tens 14 anys o més. {LEGAL.CONTROLLER_NAME}, responsable de l'app, només fa servir
+            les teves dades perquè funcioni. Més informació i els teus drets, a la{' '}
+            <a href="/privacitat" target="_blank" rel="noopener" className="font-bold underline hover:text-indigo-600 dark:hover:text-indigo-400">política de privacitat</a>.
+        </p>
     </div>
   );
 }

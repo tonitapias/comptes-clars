@@ -9,7 +9,8 @@ import {
   signInWithPopup,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  updateProfile
+  updateProfile,
+  User
 } from "firebase/auth";
 import { 
   initializeFirestore, 
@@ -75,17 +76,23 @@ export const signInWithGoogle = async () => {
   }
 };
 
-export const registerWithEmail = async (email: string, pass: string, name: string) => {
-  try {
-    const result = await createUserWithEmailAndPassword(auth, email, pass);
-    if (name && result.user) {
-      await updateProfile(result.user, { displayName: name });
-    }
-    return result.user;
-  } catch (error) {
-    console.error("[Auth] Error en el registre:", error);
-    throw error;
-  }
+// Firebase avisa que hi ha sessió abans que el compte nou tingui nom. L'AuthContext
+// espera que acabi el registre: si no, qui arriba amb una invitació entraria al grup
+// sense el nom que acaba d'escriure.
+let pendingRegistration: Promise<unknown> = Promise.resolve();
+export const waitForRegistration = () => pendingRegistration;
+
+export const registerWithEmail = (email: string, pass: string, name: string): Promise<User> => {
+  const registration = (async () => {
+    const { user } = await createUserWithEmailAndPassword(auth, email, pass);
+    // El compte ja existeix: si només falla el nom, no s'ha de donar el registre per fallit.
+    await updateProfile(user, { displayName: name }).catch(error => {
+      console.error("[Auth] No s'ha pogut desar el nom:", error);
+    });
+    return user;
+  })();
+  pendingRegistration = registration.catch(() => undefined);
+  return registration;
 };
 
 export const loginWithEmail = async (email: string, pass: string) => {

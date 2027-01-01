@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Trash2, Save, Type, AlertTriangle, Lock, Coins, LogOut } from 'lucide-react';
+import { Trash2, Save, Type, AlertTriangle, Lock, Coins, LogOut, Loader2 } from 'lucide-react';
 import Modal from '../../Modal';
 import Button from '../../Button';
 import { Currency } from '../../../types';
@@ -26,6 +26,7 @@ export default function TripSettingsModal({
   const [selectedCurrencyCode, setSelectedCurrencyCode] = useState<string>('EUR');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
   useEffect(() => {
@@ -58,6 +59,16 @@ export default function TripSettingsModal({
   const handleDeleteClick = () => {
       trigger('medium');
       setShowDeleteConfirm(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+      trigger('heavy');
+      setIsDeleting(true);
+      try {
+        await onDelete();
+      } finally {
+        setIsDeleting(false);
+      }
   };
 
   if (!tripData) return null;
@@ -150,12 +161,12 @@ export default function TripSettingsModal({
                             <div className="p-3 bg-rose-500/10 rounded-2xl text-rose-500 border border-rose-500/20"><AlertTriangle size={24} strokeWidth={2.5} /></div>
                             <div>
                                 <h4 className="font-bold text-rose-600 dark:text-rose-400 text-base">Eliminar Viatge?</h4>
-                                <p className="text-xs text-rose-600/70 dark:text-rose-400/70 mt-1 leading-relaxed max-w-[250px]">Esborraràs <strong>totes les dades</strong> per a tots els usuaris. Irreversible.</p>
+                                <p className="text-xs text-rose-600/70 dark:text-rose-400/70 mt-1 leading-relaxed max-w-[250px]">S'esborraran <strong>totes les dades</strong> per a tothom i <strong>no es podran recuperar</strong>. Si les vols conservar, descarrega abans el PDF.</p>
                             </div>
                         </div>
                         <div className="flex gap-3">
                             <button type="button" onClick={() => setShowDeleteConfirm(false)} className="flex-1 py-3.5 bg-transparent border border-rose-200 dark:border-rose-900 rounded-xl text-rose-600 dark:text-rose-400 font-bold text-xs hover:bg-rose-50 dark:hover:bg-rose-900/10 transition-colors">Cancel·lar</button>
-                            <button type="button" onClick={() => { trigger('heavy'); onDelete(); }} className="flex-1 py-3.5 bg-rose-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-rose-500/30 hover:bg-rose-600 active:scale-95 transition-all flex items-center justify-center gap-2"><Trash2 size={16} /> Eliminar</button>
+                            <button type="button" onClick={handleDeleteConfirm} disabled={isDeleting} className="flex-1 py-3.5 disabled:opacity-60 bg-rose-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-rose-500/30 hover:bg-rose-600 active:scale-95 transition-all flex items-center justify-center gap-2">{isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Eliminar</button>
                         </div>
                     </div>
                 ) : (

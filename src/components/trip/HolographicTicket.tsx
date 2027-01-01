@@ -24,7 +24,7 @@ export default function HolographicTicket({ amount, currency, fromUser, toUser }
         
         {/* Capçalera amb Gradient i Import */}
         <div className="h-28 bg-gradient-to-br from-indigo-600 to-purple-600 relative overflow-hidden flex flex-col items-center justify-center text-white">
-          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay" />
+          <div className="absolute inset-0 bg-[url('/noise.svg')] opacity-20 mix-blend-overlay" />
           <div className="absolute inset-0 bg-white/10 backdrop-blur-[1px]" />
           <span className="relative z-10 text-[10px] font-bold uppercase tracking-widest opacity-80 mb-1">
             {LITERALS.MODALS.SETTLE.TOTAL_LABEL}

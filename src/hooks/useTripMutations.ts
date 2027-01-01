@@ -336,7 +336,11 @@ export function useTripMutations() {
         return; 
     }
     try {
-      await actions.deleteTrip();
+      const res = await actions.deleteTrip();
+      if (!res.success) {
+        showToast(res.error || t('ACTIONS.DELETE_TRIP_ERROR', LITERALS.ACTIONS.DELETE_TRIP_ERROR), 'error');
+        return;
+      }
       showToast(t('ACTIONS.DELETE_TRIP_SUCCESS', LITERALS.ACTIONS.DELETE_TRIP_SUCCESS));
       localStorage.removeItem('cc-last-trip-id');
       navigate('/');

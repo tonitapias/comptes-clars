@@ -14,6 +14,7 @@ import { useAuth } from './context/AuthContext';
 // [MILLORA RISC ZERO]: Importacions dinàmiques (Lazy Loading)
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const TripPage = lazy(() => import('./pages/TripPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 
 // [MILLORA RISC ZERO]: Hem extret LoadingScreen FORA del component App.
 // Definir components dins d'altres components és un anti-patró greu a React, 
@@ -45,6 +46,7 @@ function App() {
             <Suspense fallback={<LoadingScreen />}>
               <Routes>
                 <Route path="/" element={<LandingPage user={user} />} />
+                <Route path="/privacitat" element={<PrivacyPage />} />
                 <Route 
                   path="/trip/:tripId" 
                   element={

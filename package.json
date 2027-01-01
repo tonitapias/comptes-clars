@@ -13,7 +13,6 @@
     "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts --reporter=verbose\""
   },
   "dependencies": {
-    "@sentry/react": "^10.39.0",
     "firebase": "^12.6.0",
     "i18next": "^25.8.11",
     "jspdf": "^4.1.0",

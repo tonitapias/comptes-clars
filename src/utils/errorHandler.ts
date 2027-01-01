@@ -2,7 +2,6 @@
 import React from 'react';
 import { TFunction } from 'i18next';
 import { LITERALS } from '../constants/literals';
-import * as Sentry from "@sentry/react"; 
 
 interface FirebaseError extends Error {
   code: string;
@@ -47,15 +46,6 @@ export const parseAppError = (error: unknown, t: TFunction): string => {
 };
 
 export const logAppError = (error: Error, errorInfo?: React.ErrorInfo | Record<string, unknown>, context?: string) => {
-  if (import.meta.env.PROD) { 
-    Sentry.captureException(error, { 
-      extra: { 
-        errorInfo, 
-        context: context || 'Error Global No Controlat' 
-      } 
-    }); 
-  }
-  
   const errorPayload = {
     timestamp: new Date().toISOString(),
     message: error.message,

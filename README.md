@@ -64,7 +64,6 @@ Per exemple, una casa de 400 € per a en Toni, en Pere (que ve amb la parella) 
 | Validació | [Zod](https://zod.dev/) |
 | PDF | [jsPDF](https://github.com/parallax/jsPDF), [jspdf-autotable](https://github.com/simonbengtsson/jsPDF-AutoTable) |
 | Textos | [i18next](https://www.i18next.com/) (de moment, només en català) |
-| Errors en producció | [Sentry](https://sentry.io/) |
 | Proves | [Vitest](https://vitest.dev/), [rules-unit-testing](https://firebase.google.com/docs/rules/unit-tests), [ESLint](https://eslint.org/) |
 
 Decisions que convé conèixer abans de tocar el codi:
@@ -131,8 +130,6 @@ VITE_FIREBASE_APP_ID=
 # Opcionals
 # App Check: clau de reCAPTCHA Enterprise. Només s'activa en producció.
 VITE_RECAPTCHA_SITE_KEY=
-# Avisos d'errors amb Sentry
-VITE_SENTRY_DSN=
 ```
 
 Si vols fer servir App Check, crea la clau a Google Cloud (**Fraud Defense**, abans reCAPTCHA Enterprise) amb els teus dominis i registra-hi l'app web a la consola de Firebase, a **App Check → Apps**. No n'activis l'obligatorietat fins que hi vegis arribar peticions verificades: si no, ningú podria entrar.
@@ -175,7 +172,7 @@ L'app i les regles es publiquen per separat. Si un canvi necessita regles noves,
 1. **Regles:** `npx firebase deploy --only firestore:rules`, amb `--project` si no és el projecte de l'app publicada.
 2. **App:** Vercel la publica sola amb cada canvi a `main`.
 
-Per publicar-ne una còpia teva, importa el repositori a [Vercel](https://vercel.com/) i afegeix-hi les mateixes variables d'entorn. Afegeix també el teu domini als dominis autoritzats de Firebase Authentication i treu d'`index.html` l'script de Cloudflare Web Analytics, que és el de l'app original. El fitxer `vercel.json` ja porta la configuració de rutes i la capçalera que necessita l'accés amb Google.
+Per publicar-ne una còpia teva, importa el repositori a [Vercel](https://vercel.com/) i afegeix-hi les mateixes variables d'entorn. Afegeix també el teu domini als dominis autoritzats de Firebase Authentication i posa a `src/config/legal.ts` les teves dades de contacte: són les que surten a la política de privacitat. El fitxer `vercel.json` ja porta la configuració de rutes i la capçalera que necessita l'accés amb Google.
 
 ## Contribuir
 

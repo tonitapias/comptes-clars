@@ -40,7 +40,6 @@ export interface Category {
 export interface TripUser {
   id: UserId;             
   name: string;           
-  email?: string;         
   isAuth?: boolean;       
   linkedUid?: string | null;     
   photoUrl?: string | null;

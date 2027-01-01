@@ -12,6 +12,7 @@ import { TripService } from '../services/tripService';
 import { CURRENCIES } from '../utils/constants';
 import { TripData, TripUser } from '../types';
 import Modal from '../components/Modal';
+import Avatar from '../components/Avatar';
 import Button from '../components/Button';
 import { useToast } from '../components/Toast';
 
@@ -146,7 +147,6 @@ export default function LandingPage({ user }: LandingPageProps) {
                 isAuth: true,
                 linkedUid: user.uid,
                 isDeleted: false,
-                email: user.email || undefined,
                 photoUrl: user.photoURL || null
             };
 
@@ -255,7 +255,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
            {user ? (
              <div className="flex items-center gap-3 bg-surface-card px-2 py-1.5 rounded-full border border-slate-100 dark:border-slate-800 shadow-sm">
-                <img src={user.photoURL || `https://ui-avatars.com/api/?name=${userName}`} className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700" alt="" referrerPolicy="no-referrer" />
+                <Avatar name={userName} photoUrl={user.photoURL} size="sm" />
                 <span className="text-sm font-bold text-content-body pr-2 hidden sm:block">{userName}</span>
                 <button onClick={() => { signOut(auth).then(() => window.location.reload()); }} className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-rose-50 dark:bg-slate-700 text-content-muted hover:text-status-error transition-colors" title="Tancar sessió">
                     <LogOut size={16} strokeWidth={2.5}/>

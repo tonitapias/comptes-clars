@@ -60,7 +60,7 @@ export default function SettlementsView({ settlements, onSettle }: SettlementsVi
             <div key={`${settlement.from}-${settlement.to}-${index}`} className="group relative rounded-[2rem] transition-all duration-500 hover:-translate-y-1" style={{ animationDelay: `${index * 100}ms` }}>
                 <div className="absolute -inset-0.5 bg-gradient-to-r from-rose-500/20 via-transparent to-emerald-500/20 rounded-[2rem] blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
                 <div className="relative bg-white dark:bg-[#0A0A0A] border border-slate-100 dark:border-white/10 rounded-[2rem] overflow-hidden shadow-xl shadow-slate-200/50 dark:shadow-none">
-                    <div className="absolute inset-0 opacity-[0.03] bg-[url('https://grainy-gradients.vercel.app/noise.svg')] pointer-events-none mix-blend-overlay" />
+                    <div className="absolute inset-0 opacity-[0.03] bg-[url('/noise.svg')] pointer-events-none mix-blend-overlay" />
                     <div className="p-6 pb-2">
                         <div className="flex items-center justify-between relative">
                             <div className="absolute top-1/2 left-10 right-10 h-[2px] bg-slate-100 dark:bg-slate-800 z-0">

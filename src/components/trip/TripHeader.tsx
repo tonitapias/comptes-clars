@@ -121,7 +121,7 @@ export default function TripHeader({
             {/* Background Animations */}
             <div className="absolute top-[-50%] left-[-20%] w-[100%] h-[150%] bg-indigo-600/30 blur-[80px] rounded-full pointer-events-none opacity-60 mix-blend-screen animate-pulse" style={{ animationDuration: '4s' }} />
             <div className="absolute bottom-[-30%] right-[-10%] w-[80%] h-[100%] bg-fuchsia-600/20 blur-[60px] rounded-full pointer-events-none opacity-50 mix-blend-screen" />
-            <div className="absolute inset-0 opacity-[0.05] bg-[url('https://grainy-gradients.vercel.app/noise.svg')] pointer-events-none mix-blend-overlay" />
+            <div className="absolute inset-0 opacity-[0.05] bg-[url('/noise.svg')] pointer-events-none mix-blend-overlay" />
 
             <div className="relative z-10 flex flex-col items-center py-10 px-6 text-white">
                 

@@ -40,7 +40,7 @@ class ErrorBoundary extends Component<Props, State> {
               Vaja! Alguna cosa ha fallat.
             </h2>
             <p className="text-slate-500 mb-6 text-sm leading-relaxed">
-              L'aplicació ha trobat un error inesperat. No pateixis, les teves dades al servidor estan segures i monitoritzades.
+              L'aplicació ha trobat un error inesperat. No pateixis, les teves dades al servidor estan segures.
             </p>
             
             {import.meta.env.DEV && this.state.error && (

@@ -2,6 +2,7 @@
 // Mantenim l'import del JSON. Si TS es queixa del mòdul, s'ha de resoldre a tsconfig.json (enabled resolveJsonModule), 
 // però a nivell de codi font aquesta és la sintaxi correcta.
 import pkg from '../../package.json'; 
+import { Link } from 'react-router-dom';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -15,6 +16,9 @@ export function Footer() {
         <p className="text-[10px] text-slate-400 dark:text-slate-600 font-mono">
           v{pkg.version} • © {currentYear}
         </p>
+        <Link to="/privacitat" className="text-xs font-medium text-slate-500 dark:text-slate-400 underline hover:text-indigo-600 dark:hover:text-indigo-400 p-1">
+          Privacitat
+        </Link>
       </div>
     </footer>
   );

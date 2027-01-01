@@ -1,7 +1,7 @@
 // src/context/AuthContext.tsx
 import { createContext, useContext, useEffect, useState, useMemo, ReactNode } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
-import { auth } from '../config/firebase';
+import { auth, waitForRegistration } from '../config/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -16,12 +16,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Escoltador global de la sessió separat completament de la UI
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    let isActive = true;
+    const unsubscribe = onAuthStateChanged(auth, async () => {
+      await waitForRegistration();
+      if (!isActive) return;
+      setUser(auth.currentUser);
       setAuthLoading(false);
     });
     // [RISC ZERO]: Aquesta línia prevé les fuites de memòria
-    return () => unsubscribe();
+    return () => { isActive = false; unsubscribe(); };
   }, []);
 
   // [MILLORA RENDIMENT]: Memoitzem el valor per evitar re-renders en cascada

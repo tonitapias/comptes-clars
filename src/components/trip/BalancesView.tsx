@@ -57,7 +57,7 @@ export default function BalancesView({ balances, categoryStats, onFilterCategory
             {/* Background Effects */}
             <div className="absolute top-[-50%] right-[-20%] w-[100%] h-[150%] bg-indigo-500/20 blur-[90px] rounded-full pointer-events-none opacity-60" />
             <div className="absolute bottom-[-30%] left-[-20%] w-[80%] h-[100%] bg-fuchsia-500/20 blur-[80px] rounded-full pointer-events-none opacity-40" />
-            <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay pointer-events-none" />
+            <div className="absolute inset-0 bg-[url('/noise.svg')] opacity-[0.03] mix-blend-overlay pointer-events-none" />
 
             <div className="relative z-10 p-8 flex flex-col items-center">
                 

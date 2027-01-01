@@ -28,6 +28,21 @@ export const getSelectableUsers = (users: TripUser[], expense?: Expense | null):
   return users.filter(u => !u.isDeleted || referencedIds.has(u.id));
 };
 
+/**
+ * Abans es desava el correu de qui creava el grup: l'app no el feia servir, i el podia
+ * llegir qualsevol amb el codi. `TripUser` ja no el té, però els grups antics encara sí.
+ */
+export const hasStoredEmail = (users: TripUser[]): boolean =>
+  users.some(u => typeof u === 'object' && u !== null && 'email' in u);
+
+export const removeStoredEmails = (users: TripUser[]): TripUser[] =>
+  users.map(u => {
+    if (!hasStoredEmail([u])) return u;
+    const clean: TripUser & { email?: string } = { ...u };
+    delete clean.email;
+    return clean;
+  });
+
 /** Amaga els participants eliminats que ja estan al dia; si encara hi ha saldo, es veuen. */
 export const getVisibleBalances = (balances: Balance[], users: TripUser[]): Balance[] => {
   const deletedIds = new Set(users.filter(u => u.isDeleted).map(u => u.id));
