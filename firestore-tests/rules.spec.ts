@@ -24,6 +24,8 @@ import {
   query,
   where,
   arrayUnion,
+  arrayRemove,
+  deleteField,
   writeBatch,
 } from 'firebase/firestore';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
@@ -254,6 +256,58 @@ describe('firestore.rules — document del viatge', () => {
   it('PERMET que el propietari esborri el viatge', async () => {
     const db = asUser('alice');
     await assertSucceeds(deleteDoc(doc(db, tripPath('trip_t1'))));
+  });
+
+  it('PERMET que el propietari esborri el viatge i totes les subcol·leccions d\'un sol cop', async () => {
+    const db = asUser('alice');
+    await assertSucceeds(setDoc(doc(db, `${tripPath('trip_t1')}/logs/l1`), { message: 'hola' }));
+    await assertSucceeds(setDoc(doc(db, `${tripPath('trip_t1')}/payments/p1`), { amount: 100 }));
+    const batch = writeBatch(db);
+    ['logs/l1', 'payments/p1', 'expenses/e1'].forEach(path => batch.delete(doc(db, `${tripPath('trip_t1')}/${path}`)));
+    batch.delete(doc(db, tripPath('trip_t1')));
+    await assertSucceeds(batch.commit());
+  });
+
+  describe('propietat del viatge', () => {
+    it('BLOQUEJA que un membre es faci propietari o deixi el viatge sense', async () => {
+      const trip = doc(asUser('bob'), tripPath('trip_t1'));
+      await assertFails(updateDoc(trip, { ownerId: 'bob' }));
+      await assertFails(updateDoc(trip, { ownerId: deleteField() }));
+      await assertFails(updateDoc(trip, { ownerId: null }));
+    });
+
+    it('PERMET que el propietari ho traspassi a un membre, però no a algú de fora', async () => {
+      const trip = doc(asUser('alice'), tripPath('trip_t1'));
+      await assertFails(updateDoc(trip, { ownerId: 'mallory' }));
+      await assertSucceeds(updateDoc(trip, { ownerId: 'bob', memberUids: arrayRemove('alice') }));
+      await assertSucceeds(deleteDoc(doc(asUser('bob'), tripPath('trip_t1'))));
+    });
+
+    it('PERMET que qualsevol membre, propietari o no, surti del viatge', async () => {
+      await assertSucceeds(updateDoc(doc(asUser('bob'), tripPath('trip_t1')), { memberUids: arrayRemove('bob') }));
+      await assertSucceeds(updateDoc(doc(asUser('alice'), tripPath('trip_t1')), { memberUids: arrayRemove('alice') }));
+    });
+
+    it('viatges antics sense ownerId: BLOQUEJA que el segon membre es posi al davant', async () => {
+      const trip = doc(asUser('bob'), tripPath('trip_legacy'));
+      await assertFails(updateDoc(trip, { ownerId: 'bob' }));
+      await assertFails(updateDoc(trip, { memberUids: ['bob', 'alice'] }));
+      await assertFails(updateDoc(trip, { memberUids: arrayRemove('alice') }));
+    });
+
+    it('viatges antics sense ownerId: BLOQUEJA que qui s\'uneix es posi al davant', async () => {
+      const trip = doc(asUser('mallory'), tripPath('trip_legacy'));
+      const users = arrayUnion({ id: 'u-mallory', name: 'Mallory', linkedUid: 'mallory' });
+      await assertFails(updateDoc(trip, { users, memberUids: ['mallory', 'alice', 'bob'] }));
+      await assertSucceeds(updateDoc(trip, { users, memberUids: arrayUnion('mallory') }));
+    });
+
+    it('viatges antics sense ownerId: la resta de canvis i les sortides continuen funcionant', async () => {
+      const trip = doc(asUser('bob'), tripPath('trip_legacy'));
+      await assertSucceeds(updateDoc(trip, { name: 'Nom nou' }));
+      await assertSucceeds(updateDoc(trip, { memberUids: arrayRemove('bob') }));
+      await assertSucceeds(updateDoc(doc(asUser('alice'), tripPath('trip_legacy')), { memberUids: arrayRemove('alice') }));
+    });
   });
 
   it('viatges antics sense ownerId: el primer de memberUids fa de propietari', async () => {

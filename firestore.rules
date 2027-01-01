@@ -35,10 +35,9 @@ service cloud.firestore {
         let newData = request.resource.data;
         let uid = request.auth.uid;
 
-        let memberUidsOk =
-          newData.memberUids.hasAll(oldData.memberUids) &&
-          newData.memberUids.size() <= oldData.memberUids.size() + 1 &&
-          uid in newData.memberUids;
+        // Al final de la llista, que és on el posa arrayUnion: als viatges sense
+        // `ownerId`, qui entrés al davant en passaria a ser el propietari.
+        let memberUidsOk = newData.memberUids == oldData.memberUids.concat([uid]);
 
         // removeAll() dona els elements de `users` que no eren a l'antic
         // `users` — independent de la posició (a diferència de mirar
@@ -78,9 +77,22 @@ service cloud.firestore {
       // el primer membre històric (mateix criteri que useTripMutations.ts:isUserOwner).
       function isTripOwner() {
         return isAuthenticated() && (
-          resource.data.ownerId == request.auth.uid ||
+          resource.data.get('ownerId', null) == request.auth.uid ||
           (!('ownerId' in resource.data) && resource.data.memberUids[0] == request.auth.uid)
         );
+      }
+
+      // Ser propietari dona dret a esborrar el grup sencer: un membre no es pot fer
+      // propietari ell mateix. Només qui ho és pot traspassar-ho, i a algú del grup.
+      // Als viatges sense `ownerId` ho decideix la primera posició de `memberUids`.
+      function keepsOwner() {
+        let oldData = resource.data;
+        let newData = request.resource.data;
+        let sameOwnerId = newData.get('ownerId', null) == oldData.get('ownerId', null);
+
+        return isTripOwner()
+          ? (sameOwnerId || newData.ownerId in newData.memberUids)
+          : (sameOwnerId && ('ownerId' in oldData || newData.memberUids[0] == oldData.memberUids[0]));
       }
 
       // REGLES DEL DOCUMENT PRINCIPAL
@@ -96,7 +108,7 @@ service cloud.firestore {
       // — exactament el que ja fa TripService.getUserTrips — i rebutja qualsevol altra.
       allow get: if isAuthenticated();
       allow list: if isAuthenticated() && request.auth.uid in resource.data.memberUids;
-      allow update: if isTripMemberBefore() || isSelfJoin();
+      allow update: if isTripMemberBefore() ? keepsOwner() : isSelfJoin();
       allow delete: if isTripOwner();
 
       // [FIX DEFINITIU]: Comprovem si l'usuari és membre ARA MATEIX (get) 
