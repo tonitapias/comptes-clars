@@ -1,10 +1,7 @@
 // src/pages/LandingPage.tsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  Plus, ArrowRight, Wallet, Loader2, LogOut,
-  KeyRound, FolderGit2, AlertTriangle, Sparkles
-} from 'lucide-react';
+import { Plus, Loader2, LogOut, AlertTriangle } from 'lucide-react';
 import { signOut, User } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
@@ -17,8 +14,11 @@ import Button from '../components/Button';
 import { useToast } from '../components/Toast';
 
 // COMPONENTS
+import ThemeToggle from '../components/ThemeToggle';
+import Brand from '../components/landing/Brand';
 import Welcome from '../components/landing/Welcome';
 import TripCard from '../components/landing/TripCard';
+import { navIcon } from '../components/landing/styles';
 import AuthForm from '../components/auth/AuthForm';
 import JoinIdentityModal from '../components/modals/JoinIdentityModal';
 import { useJoinTrip } from '../hooks/useJoinTrip';
@@ -246,7 +246,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
   const userName = user?.displayName?.split(' ')[0] || user?.email?.split('@')[0] || 'Usuari';
 
-  if (isJoining) return <div className="min-h-screen flex items-center justify-center bg-surface-ground"><Loader2 className="animate-spin text-primary w-10 h-10"/></div>;
+  if (isJoining) return <div className="min-h-screen flex items-center justify-center bg-clar dark:bg-cacau-dark"><Loader2 className="animate-spin text-primary dark:text-indigo-400 w-10 h-10"/></div>;
 
   return (
     <>
@@ -255,104 +255,93 @@ export default function LandingPage({ user }: LandingPageProps) {
       {!user ? (
         <Welcome onCreateGroup={handleWelcomeCreate} onSignIn={handleWelcomeSignIn} onJoin={handleWelcomeJoin} />
       ) : (
-      <div className="min-h-screen bg-surface-ground flex flex-col items-center p-4 md:p-8 font-sans transition-colors duration-300 selection:bg-primary/20">
-      <div className="w-full max-w-5xl flex flex-col gap-10 flex-1">
+      <div className="flex-1 flex flex-col bg-clar text-cacau dark:bg-cacau-dark dark:text-clar selection:bg-primary/30">
+        <div className="w-full max-w-6xl mx-auto px-5 md:px-10">
+          <nav className="flex items-center justify-between gap-3 py-4 whitespace-nowrap">
+            <Brand />
+            <div className="flex items-center gap-1">
+              <ThemeToggle className={navIcon} />
+              <span className="flex items-center gap-2 mx-1 min-w-0">
+                <Avatar name={userName} photoUrl={user.photoURL} size="sm" className="border-cacau/10 dark:border-clar/20" />
+                <span className="hidden sm:block font-bold truncate max-w-[12rem]">{userName}</span>
+              </span>
+              <button type="button" onClick={() => { signOut(auth).then(() => window.location.reload()); }} aria-label="Tancar sessió" title="Tancar sessió"
+                className={`w-11 h-11 -mr-2 shrink-0 flex items-center justify-center rounded-full transition-colors ${navIcon}`}>
+                <LogOut size={20} strokeWidth={2.25}/>
+              </button>
+            </div>
+          </nav>
 
-        <nav className="flex items-center justify-between py-2">
-           <div className="flex items-center gap-3">
-              <div className="bg-white dark:bg-slate-800 p-2.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
-                <Wallet size={22} className="text-primary" strokeWidth={2.5} />
+          <main className="pt-8 pb-14 animate-fade-in">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-10 md:mb-12">
+              <h1 className="font-display tracking-[-0.03em] leading-[1.06] text-[9vw] md:text-[clamp(2.75rem,5vw,4rem)] [overflow-wrap:anywhere]">
+                <span className="block font-[250]">{greeting},</span>{' '}
+                <span className="block font-black">{userName}.</span>
+              </h1>
+              <div className="flex gap-2 sm:gap-3 whitespace-nowrap">
+                {actionState === 'idle' ? (
+                  <>
+                    <Button variant="ink" haptic="light" onClick={() => setActionState('creating')} icon={Plus} className="h-14 px-4 min-[375px]:px-6 flex-1 sm:flex-none !rounded-full">
+                      Nou projecte
+                    </Button>
+                    <Button variant="inkOutline" onClick={() => setActionState('joining')} className="h-14 px-4 min-[375px]:px-6 flex-1 sm:flex-none !rounded-full">
+                      Tinc codi
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="inkOutline" onClick={() => { setActionState('idle'); setInputValue(''); }} className="h-14 px-6 !rounded-full">
+                    Cancel·lar
+                  </Button>
+                )}
               </div>
-              <span className="font-black text-lg text-content-body hidden md:block tracking-tight">Comptes Clars</span>
-           </div>
+            </div>
 
-             <div className="flex items-center gap-3 bg-surface-card px-2 py-1.5 rounded-full border border-slate-100 dark:border-slate-800 shadow-sm">
-                <Avatar name={userName} photoUrl={user.photoURL} size="sm" />
-                <span className="text-sm font-bold text-content-body pr-2 hidden sm:block">{userName}</span>
-                <button onClick={() => { signOut(auth).then(() => window.location.reload()); }} className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-rose-50 dark:bg-slate-700 text-content-muted hover:text-status-error transition-colors" title="Tancar sessió">
-                    <LogOut size={16} strokeWidth={2.5}/>
-                </button>
-             </div>
-        </nav>
-
-        <main className="flex-1 flex flex-col justify-center">
-
-                <div className="w-full max-w-5xl mx-auto py-6 animate-fade-in">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-                        <h2 className="text-2xl md:text-3xl font-black text-content-body tracking-tight">{greeting}, <span className="text-primary">{userName}.</span></h2>
-                        <div className="flex gap-3">
-                             {actionState === 'idle' ? (
-                                <Button onClick={() => setActionState('creating')} icon={Plus} className="h-11 px-5">
-                                    Nou projecte
-                                </Button>
-                             ) : (
-                                <Button variant="secondary" onClick={() => { setActionState('idle'); setInputValue(''); }} className="h-11 px-5">
-                                    Cancel·lar
-                                </Button>
-                             )}
-
-                             {actionState === 'idle' && (
-                                <Button variant="secondary" icon={KeyRound} onClick={() => setActionState('joining')} className="h-11 px-5">
-                                    Tinc codi
-                                </Button>
-                             )}
-                        </div>
-                    </div>
-
-                    {(actionState === 'creating' || actionState === 'joining') && (
-                        <div className="mb-10 animate-slide-up">
-                            <div className="bg-surface-card p-6 md:p-8 rounded-3xl shadow-financial-md border border-slate-100 dark:border-slate-800">
-                                <h3 className="text-lg font-bold text-content-body mb-6 flex items-center gap-2">
-                                    {actionState === 'creating' ? <><FolderGit2 size={22} className="text-primary"/> Crear nou projecte</> : <><KeyRound size={22} className="text-primary"/> Unir-se a un grup</>}
-                                </h3>
-                                <form onSubmit={handleQuickAction} className="flex flex-col md:flex-row gap-4">
-                                    <div className="flex-1 space-y-2">
-                                        <label className="text-xs font-bold text-content-subtle uppercase ml-1 tracking-wider">
-                                            {actionState === 'creating' ? 'Nom del projecte' : 'Codi d\'invitació'}
-                                        </label>
-                                        <input
-                                            autoFocus
-                                            type="text"
-                                            className="w-full bg-surface-ground border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3.5 outline-none text-lg font-bold text-content-body focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-content-subtle/50"
-                                            placeholder={actionState === 'creating' ? "Ex: Sopar Estiu" : "XXX-YYY-ZZZ"}
-                                            value={inputValue}
-                                            onChange={e => setInputValue(e.target.value)}
-                                        />
-                                    </div>
-                                    <div className="flex items-end">
-                                        <Button type="submit" disabled={!inputValue || isSubmitting} loading={isSubmitting} className="h-[52px] px-8">
-                                            {!isSubmitting && <ArrowRight size={22}/>}
-                                        </Button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {loadingTrips ? (
-                            [1,2,3].map(i => <div key={i} className="h-48 bg-surface-card animate-pulse rounded-3xl border border-slate-100 dark:border-slate-800"></div>)
-                        ) : myTrips.length > 0 ? (
-                            myTrips.map(trip => (
-                                <TripCard
-                                    key={trip.id}
-                                    trip={trip}
-                                    currentUser={user}
-                                    onNavigate={(id) => navigate(`/trip/${id}`)}
-                                    onLeave={requestLeaveTrip}
-                                />
-                            ))
-                        ) : (
-                            <div className="col-span-full py-20 text-center bg-surface-card rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800">
-                                <Sparkles size={40} className="mx-auto mb-4 text-indigo-200 dark:text-indigo-900"/>
-                                <h3 className="text-lg font-bold text-content-body">Encara no tens projectes</h3>
-                                <p className="text-content-muted mt-2 max-w-xs mx-auto">Crea el primer o uneix-te a un amb el codi per començar.</p>
-                            </div>
-                        )}
-                    </div>
+            {actionState !== 'idle' && (
+              // Bloc fosc en tots dos modes: la classe «dark» fa que els controls de dins s'hi adaptin.
+              <form onSubmit={handleQuickAction} className="dark mb-10 p-6 md:p-10 rounded-[1.75rem] bg-cacau text-clar animate-slide-up">
+                <label htmlFor="home-action" className="block font-display font-medium text-xl lg:text-2xl tracking-tight">
+                  {actionState === 'creating' ? 'Com es diu el projecte?' : "Quin codi t'han passat?"}
+                </label>
+                <div className="mt-5 flex gap-2 sm:gap-3">
+                  <input
+                    id="home-action"
+                    autoFocus
+                    type="text"
+                    autoComplete="off"
+                    className="w-full min-w-0 flex-1 h-14 px-6 rounded-full bg-clar text-cacau text-lg font-bold outline-none border-2 border-transparent focus:border-indigo-400 placeholder:text-cacau/50 placeholder:font-normal"
+                    placeholder={actionState === 'creating' ? "Ex: Sopar Estiu" : "XXX-YYY-ZZZ"}
+                    value={inputValue}
+                    onChange={e => setInputValue(e.target.value)}
+                  />
+                  <Button type="submit" variant="ink" haptic="light" disabled={!inputValue || isSubmitting} loading={isSubmitting} className="h-14 px-6 sm:px-8 !rounded-full">
+                    {actionState === 'creating' ? 'Crear' : 'Entrar'}
+                  </Button>
                 </div>
-        </main>
-      </div>
+              </form>
+            )}
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+              {loadingTrips ? (
+                [1,2,3].map(i => <div key={i} className="h-44 rounded-[1.75rem] bg-white/60 dark:bg-cacau animate-pulse" />)
+              ) : myTrips.length > 0 ? (
+                myTrips.map(trip => (
+                  <TripCard
+                    key={trip.id}
+                    trip={trip}
+                    currentUser={user}
+                    onNavigate={(id) => navigate(`/trip/${id}`)}
+                    onLeave={requestLeaveTrip}
+                  />
+                ))
+              ) : (
+                <div className="col-span-full py-16 px-6 text-center rounded-[1.75rem] border-2 border-dashed border-cacau/25 dark:border-clar/25">
+                  <h2 className="font-display font-medium text-xl tracking-tight">Encara no tens projectes</h2>
+                  <p className="mt-3 max-w-xs mx-auto">Crea el primer o uneix-te a un amb el codi per començar.</p>
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
       </div>
       )}
 

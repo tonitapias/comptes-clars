@@ -5,7 +5,7 @@ import { useHapticFeedback } from '../hooks/useHapticFeedback';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children?: ReactNode;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'ink' | 'inkOutline';
   loading?: boolean;
   icon?: LucideIcon;
   fullWidth?: boolean;
@@ -75,6 +75,16 @@ const Button: React.FC<ButtonProps> = ({
       bg-emerald-50 text-emerald-700 border border-emerald-100
       hover:bg-emerald-100
       dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900/50
+    `,
+    // Colors de la portada
+    ink: `
+      bg-cacau text-clar hover:bg-cacau-dark
+      dark:bg-clar dark:text-cacau dark:hover:bg-white
+      disabled:bg-cacau/30 dark:disabled:bg-clar/30
+    `,
+    inkOutline: `
+      border-2 border-cacau text-cacau hover:bg-cacau hover:text-clar
+      dark:border-clar dark:text-clar dark:hover:bg-clar dark:hover:text-cacau
     `
   };
 

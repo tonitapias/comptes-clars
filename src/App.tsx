@@ -1,6 +1,6 @@
 // src/App.tsx
 import { Suspense, lazy } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next'; 
 
@@ -34,9 +34,10 @@ function App() {
   useTheme(); 
   
   const { user, authLoading } = useAuth();
+  const isHome = useLocation().pathname === '/';
   
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
+    <div className={`min-h-screen flex flex-col transition-colors duration-200 ${isHome ? 'bg-clar dark:bg-cacau-dark' : 'bg-slate-50 dark:bg-slate-950'}`}>
       <ErrorBoundary> 
         <div className="flex-grow flex flex-col">
           {authLoading ? (
