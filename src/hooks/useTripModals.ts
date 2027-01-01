@@ -38,7 +38,9 @@ function useModalBackHandler(isOpen: boolean, onClose: () => void) {
         
         // 3. CLEANUP (Manual Close): Si l'usuari tanca el modal amb la "X" (no amb el botó enrere),
         // l'entrada de l'historial encara hi és. Hem de fer 'back()' manualment per netejar-la.
-        if (!isBackTriggered.current) {
+        // Si mentrestant s'ha canviat de pàgina (grup eliminat o abandonat), l'entrada ja
+        // no és l'actual: anar enrere tornaria a obrir un grup que ja no hi és.
+        if (!isBackTriggered.current && window.history.state?.modalOpen) {
            window.history.back();
         }
         
