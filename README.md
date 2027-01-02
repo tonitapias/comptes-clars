@@ -47,7 +47,7 @@ Per exemple, una casa de 400 € per a en Toni, en Pere (que ve amb la parella) 
 - **Quatre maneres de repartir:** a parts iguals, amb imports exactes, per parts o per percentatges, entre tothom o només entre alguns.
 - **Qui apunta la despesa surt com a pagador.** Si l'ha pagada algú altre, només cal canviar-ho.
 - **Entre qui es reparteix**, visible a cada despesa: «entre tots» o «entre 2 de 3».
-- **En què s'ha gastat.** A «Balanç» hi ha una barra per categoria, que s'obre per veure'n les despeses. A la llista es pot cercar i filtrar.
+- **En què s'ha gastat.** A «Balanç» hi ha una barra per categoria, que s'obre per veure'n les despeses. Les despeses sense categoria triada van a «Altres». A la llista es pot cercar i filtrar.
 - **Diners entre participants.** Si algú en deixa o en torna a un altre, s'apunta com a «Transferència», amb qui paga i qui ho rep. Mou els saldos, però no compta com a despesa del grup.
 
 ### Saldar comptes
@@ -88,8 +88,8 @@ Decisions que convé conèixer abans de tocar el codi:
 
 - **Els diners són cèntims enters**, mai decimals. El tipus `MoneyCents` evita barrejar-los amb un número qualsevol, i els cèntims que sobren d'una divisió es reparteixen sempre igual.
 - **Un participant no és un compte.** Cada fitxa té un `id` propi i, si la persona ha entrat, el seu compte a `linkedUid`. Per això un convidat pot connectar el compte sense que es mogui cap despesa.
-- **Els canvis i la seva anotació a l'activitat es desen junts.** Unir-se, afegir convidats i vincular o desvincular comptes es fa en una transacció, perquè dues persones alhora no es quedin la mateixa fitxa.
-- **Les regles de Firestore limiten l'accés als membres.** Només ells poden llegir i escriure les despeses. Qui s'uneix pot crear la seva fitxa o quedar-se la d'un convidat lliure, i res més. El grup només el pot eliminar qui n'és propietari.
+- **Els canvis i la seva anotació a l'activitat es desen junts.** Tots els canvis de participants passen per `changeUsers`, que els fa en una transacció i els torna a provar si xoquen: així, dues persones alhora no es trepitgen ni es queden la mateixa fitxa.
+- **Les regles de Firestore limiten l'accés als membres.** Només ells poden llegir i escriure les despeses. Qui s'uneix pot crear la seva fitxa o quedar-se la d'un convidat lliure, i res més. El grup només el pot eliminar qui n'és propietari. També rebutgen les dades mal formades.
 
 Les dades de cada grup:
 
@@ -118,7 +118,7 @@ src/
 
 public/           # Icones i captures
 firestore.rules   # Regles de seguretat
-firestore-tests/  # Proves de les regles
+firestore-tests/  # Proves de les regles i de les escriptures de l'app
 ```
 
 ## Posar-lo en marxa
@@ -176,7 +176,7 @@ S'obre a <http://localhost:5173>.
 | Ordre | Què comprova |
 | --- | --- |
 | `npm test -- --run` | Càlculs, repartiments i convidats |
-| `npm run test:rules` | Regles de seguretat, contra l'emulador de Firestore (cal Java 21 o posterior) |
+| `npm run test:rules` | Regles de seguretat i escriptures de l'app, contra l'emulador de Firestore (cal Java 21 o posterior) |
 | `npm run type-check` | Tipus |
 | `npm run lint` | Estil i errors habituals |
 | `npm run build` | Que es pot compilar |
