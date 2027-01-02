@@ -157,7 +157,7 @@ export function useTripMutations() {
           id: `temp-${Date.now()}`, from: settlement.from, to: settlement.to, amount: settlement.amount, date: new Date().toISOString(), method
         };
         await evaluateSettledState(expenses, [...(tripData.payments || []), simulatedPayment]);
-        notifySuccess(t('ACTIONS.SETTLE_SUCCESS', 'Deute saldat correctament'), res.data);
+        notifySuccess(t('ACTIONS.SETTLE_SUCCESS', LITERALS.ACTIONS.SETTLE_SUCCESS), res.data);
         return true;
       }
       showToast(res.error || t('ACTIONS.SETTLE_ERROR', LITERALS.ACTIONS.SETTLE_ERROR), 'error');
@@ -247,7 +247,7 @@ export function useTripMutations() {
     try {
       const res = await actions.removeMember(targetUserId);
       if (res.success) {
-        notifySuccess(`${targetUserName} ${t('ACTIONS.REMOVE_MEMBER_SUCCESS', LITERALS.ACTIONS.REMOVE_MEMBER_SUCCESS)}`);
+        notifySuccess(t('ACTIONS.REMOVE_MEMBER_SUCCESS', { name: targetUserName }));
         return true;
       }
       showToast(res.error || t('ERRORS.UNEXPECTED', LITERALS.ERRORS.UNEXPECTED), 'error');
