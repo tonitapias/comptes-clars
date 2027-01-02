@@ -75,11 +75,15 @@ service cloud.firestore {
 
       // Propietari: `ownerId` si existeix; pels viatges anteriors a aquest camp,
       // el primer membre històric (mateix criteri que useTripMutations.ts:isUserOwner).
-      function isTripOwner() {
+      function isOwnerOf(trip) {
         return isAuthenticated() && (
-          resource.data.get('ownerId', null) == request.auth.uid ||
-          (!('ownerId' in resource.data) && resource.data.memberUids[0] == request.auth.uid)
+          trip.get('ownerId', null) == request.auth.uid ||
+          (!('ownerId' in trip) && trip.memberUids[0] == request.auth.uid)
         );
+      }
+
+      function isTripOwner() {
+        return isOwnerOf(resource.data);
       }
 
       // Ser propietari dona dret a esborrar el grup sencer: un membre no es pot fer
@@ -95,6 +99,20 @@ service cloud.firestore {
           : (sameOwnerId && ('ownerId' in oldData || newData.memberUids[0] == oldData.memberUids[0]));
       }
 
+      // Els grups antics guardaven els pagaments i l'activitat dins d'aquest document, i
+      // l'app encara els suma als de les subcol·leccions. Aquestes llistes només es poden
+      // buidar (ho fa useTripMigration): si s'hi pogués afegir res, seria una manera
+      // d'esquivar tota la validació de `payments` i `logs`.
+      function keepsLegacyLists() {
+        return onlyShrinks('payments') && onlyShrinks('logs');
+      }
+
+      function onlyShrinks(field) {
+        let before = resource.data.get(field, []);
+        let after = request.resource.data.get(field, []);
+        return after == before || before.hasAll(after);
+      }
+
       // REGLES DEL DOCUMENT PRINCIPAL
       allow create: if isAuthenticated();
       // `get` (per ID) es manté obert a qualsevol autenticat: joinTrip necessita
@@ -108,7 +126,7 @@ service cloud.firestore {
       // — exactament el que ja fa TripService.getUserTrips — i rebutja qualsevol altra.
       allow get: if isAuthenticated();
       allow list: if isAuthenticated() && request.auth.uid in resource.data.memberUids;
-      allow update: if isTripMemberBefore() ? keepsOwner() : isSelfJoin();
+      allow update: if isTripMemberBefore() ? (keepsOwner() && keepsLegacyLists()) : isSelfJoin();
       allow delete: if isTripOwner();
 
       // [FIX DEFINITIU]: Comprovem si l'usuari és membre ARA MATEIX (get) 
@@ -123,17 +141,130 @@ service cloud.firestore {
         return isAuthenticated() && (isMemberBefore || isMemberAfter);
       }
 
-      // Autoritzem les subcol·leccions
+      function parentTrip() {
+        return get(/databases/$(database)/documents/artifacts/$(appId)/public/data/trips/$(tripId)).data;
+      }
+
+      // VALIDACIÓ DE LES SUBCOL·LECCIONS
+      //
+      // L'app també escriu sense connexió i envia els canvis després: el que es rebutgi
+      // aquí és una despesa que algú ja donava per apuntada. Per això els límits són més
+      // amples que els del formulari (src/utils/validation.ts) i només aturen el que
+      // trencaria els comptes o la pantalla. No es comprova que les parts sumin l'import
+      // ni que els participants siguin del grup.
+      //
+      // Un camp nou a l'app s'ha d'afegir aquí i desplegar ABANS de publicar-la.
+
+      function isText(value, maxLength) {
+        return value is string && value.size() > 0 && value.size() <= maxLength;
+      }
+
+      // Cèntims enters. El màxim és Number.MAX_SAFE_INTEGER, com al formulari.
+      function isPositiveCents(value) {
+        return value is int && value > 0 && value <= 9007199254740991;
+      }
+
+      // "2027-01-02" o "2027-01-02T10:00:00.000Z".
+      function isIsoDate(value) {
+        return isText(value, 40) && value.matches('[0-9]{4,6}-[0-9]{2}-[0-9]{2}(T.*)?');
+      }
+
+      // Les regles no tenen bucles: ajuntar la llista en un text i tornar-la a separar
+      // dona els mateixos elements només si tots eren textos. Es miren només els que no
+      // hi eren abans, perquè les despeses antigues poden tenir noms en lloc d'ids.
+      function isIdList(ids, before) {
+        let added = ids.removeAll(before);
+        return ids is list
+          && ids.size() <= 500
+          && (added.size() == 0 || added.hasOnly(added.join(',').split(',')));
+      }
+
+      // Import o parts de cadascú: enters que no siguin negatius. Mateix sistema que a
+      // dalt, però al revés: si en separar el text en surt algun element que ja hi era,
+      // és que no era un nombre. Les despeses antigues poden tenir parts amb decimals.
+      function isSplit(details, before) {
+        let added = details.values().removeAll(before.values());
+        let parts = added.join(',').split(',');
+        return details is map
+          && details.size() <= 500
+          && (added.size() == 0 || (
+            added.join(',').matches('[0-9]{1,16}(,[0-9]{1,16})*') &&
+            parts.size() == added.size() &&
+            !added.hasAny(parts)
+          ));
+      }
+
+      // `changed` són els camps que toca aquesta escriptura: la resta no es mira, perquè
+      // una despesa antiga es pugui editar encara que tingui coses que avui no acceptaríem.
+      // Treure un camp també és canviar-lo, i falla perquè ja no es pot validar.
+      function isValidExpense(data, before, changed) {
+        return changed.hasOnly(['title', 'amount', 'payer', 'category', 'involved', 'date', 'splitType', 'splitDetails', 'roster'])
+          && (!('title' in changed) || isText(data.title, 200))
+          && (!('amount' in changed) || isPositiveCents(data.amount))
+          && (!('payer' in changed) || isText(data.payer, 200))
+          && (!('category' in changed) || isText(data.category, 40))
+          && (!('involved' in changed) || (data.involved.size() > 0 && isIdList(data.involved, before.get('involved', []))))
+          && (!('date' in changed) || isIsoDate(data.date))
+          && (!('splitType' in changed) || data.splitType in ['equal', 'exact', 'shares'])
+          && (!('splitDetails' in changed) || isSplit(data.splitDetails, before.get('splitDetails', {})))
+          && (!('roster' in changed) || isIdList(data.roster, before.get('roster', [])));
+      }
+
+      // L'`id` ha de ser el del document: l'app ajunta els pagaments per aquest camp, i
+      // un de fals amb l'id d'un altre l'amagaria.
+      function isValidPayment(data, paymentId) {
+        return data.keys().hasOnly(['id', 'from', 'to', 'amount', 'date', 'method'])
+          && data.id == paymentId
+          && isText(data.from, 200)
+          && isText(data.to, 200)
+          && isPositiveCents(data.amount)
+          && isIsoDate(data.date)
+          && isText(data.method, 40);
+      }
+
+      // L'activitat va al mateix lot que la despesa: si es rebutja, es perd la despesa.
+      // `message` pot dur el títol d'una despesa antiga, que no tenia límit.
+      function isValidLog(data, logId) {
+        return data.keys().hasOnly(['id', 'action', 'message', 'userId', 'userName', 'timestamp'])
+          && data.id == logId
+          && data.userId == request.auth.uid
+          && isText(data.action, 40)
+          && isText(data.message, 2000)
+          && isText(data.userName, 500)
+          && isIsoDate(data.timestamp);
+      }
+
+      // Tornar a enviar el mateix document no és editar-lo (p. ex. si dos dispositius
+      // obren alhora un grup antic i tots dos en mouen l'activitat).
+      function isUnchanged() {
+        return request.resource.data == resource.data;
+      }
+
       match /expenses/{expenseId} {
-        allow read, write: if isParentTripMember();
+        allow read, delete: if isParentTripMember();
+        allow create: if isParentTripMember()
+          && request.resource.data.keys().hasAll(['title', 'amount', 'payer', 'category', 'involved', 'date'])
+          && isValidExpense(request.resource.data, {}, request.resource.data.keys());
+        allow update: if isParentTripMember()
+          && isValidExpense(request.resource.data, resource.data, request.resource.data.diff(resource.data).affectedKeys());
       }
-      
+
+      // Un pagament no s'edita: s'anul·la i se'n fa un altre.
       match /payments/{paymentId} {
-        allow read, write: if isParentTripMember();
+        allow read, delete: if isParentTripMember();
+        allow create: if isParentTripMember() && isValidPayment(request.resource.data, paymentId);
+        allow update: if isParentTripMember() && isUnchanged();
       }
-      
+
+      // Cadascú hi escriu en nom propi, ningú ho edita, i només s'esborra amb el grup.
+      // L'excepció són les entrades que ja eren al document d'un grup antic, que
+      // useTripMigration copia aquí encara que siguin d'altres persones.
       match /logs/{logId} {
-        allow read, write: if isParentTripMember();
+        allow read: if isParentTripMember();
+        allow create: if isParentTripMember()
+          && (isValidLog(request.resource.data, logId) || request.resource.data in parentTrip().get('logs', []));
+        allow update: if isParentTripMember() && isUnchanged();
+        allow delete: if isParentTripMember() && isOwnerOf(parentTrip());
       }
     }
 
