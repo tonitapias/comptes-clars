@@ -31,7 +31,7 @@ import {
 } from 'firebase/firestore';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { ExpensePartialSchema } from '../src/utils/validation';
-import { CATEGORIES } from '../src/utils/constants';
+import { CATEGORIES, CURRENCIES } from '../src/utils/constants';
 
 const PROJECT_ID = 'demo-comptes-clars';
 const APP_ID = 'comptes-clars-v1';
@@ -105,6 +105,19 @@ const log = (id: string, userId: string, changes: object = {}) => ({
   id, action: 'create', message: 'ha afegit la despesa "Sopar" de 10,00 €', userId, userName: 'Algú',
   timestamp: '2027-01-02T10:00:00.000Z', ...changes,
 });
+const profile = (id: string, changes: object = {}) => ({
+  id, name: 'Algú', linkedUid: null, isAuth: false, isDeleted: false, photoUrl: null, ...changes,
+});
+const newTrip = (id: string, uid: string, changes: object = {}) => ({
+  id, name: 'Cap d\'any', users: [profile('u-nou', { linkedUid: uid, isAuth: true })], expenses: [], currency: CURRENCIES[0],
+  createdAt: '2027-01-02T10:00:00.000Z', memberUids: [uid], ownerId: uid, logs: [], payments: [], isDeleted: false, isSettled: true, ...changes,
+});
+
+const impossibleDates = [
+  'ahir', '', '2027-99-99', '2027-13-01', '2027-00-10', '2027-01-00', '2027-01-32', '2027-02-30', '2027-04-31', '27-01-02', '2027-1-2', '02/01/2027',
+  '2027-01-02Tfoo', '2027-01-02T', '2027-01-02T24:00:00.000Z', '2027-01-02T10:60:00.000Z', '2027-01-02T10:00:60.000Z', '2027-01-02T10:00:00.000', '2027-01-02\n', 20270102, null,
+];
+const possibleDates = ['2027-01-31', '2027-04-30', '2028-02-29', '2027-12-31T23:59:59.999Z', '2027-01-02T00:00:00Z', new Date().toISOString()];
 
 describe('firestore.rules — document del viatge', () => {
 
@@ -253,8 +266,178 @@ describe('firestore.rules — document del viatge', () => {
       const db = asUser('alice');
       await assertSucceeds(updateDoc(doc(db, path), { users: arrayUnion({ id: 'u-nou', name: 'Nou', linkedUid: null }) }));
       await assertSucceeds(claimAs('bob', [alice, linked(pere, 'bob'), anna, expulsat, { id: 'u-nou', name: 'Nou', linkedUid: null }]));
-      await assertSucceeds(updateDoc(doc(db, path), { users: [alice, pere, anna, expulsat], memberUids: ['alice'] }));
+      await assertSucceeds(updateDoc(doc(db, path), {
+        users: [alice, { ...linked(pere, 'bob'), linkedUid: null, isAuth: false }, anna, expulsat, { id: 'u-nou', name: 'Nou', linkedUid: null }],
+        memberUids: ['alice'],
+      }));
       await assertFails(getDoc(doc(asUser('bob'), `${path}/expenses/e1`)));
+    });
+  });
+
+  describe('grups nous', () => {
+    const create = (changes: object) => setDoc(doc(asUser('carla'), tripPath('trip_nou')), newTrip('nou', 'carla', changes));
+
+    it('PERMET el que escriu l\'app, amb qualsevol moneda i els textos més llargs que hi caben', async () => {
+      for (const currency of CURRENCIES) await assertSucceeds(create({ currency }));
+      await testEnv.clearFirestore();
+      await assertSucceeds(create({ name: 'ç'.repeat(500), users: [profile('u-nou', { name: '👨‍👩‍👧'.repeat(50), linkedUid: 'carla', photoUrl: `https://${'x'.repeat(1900)}` })] }));
+    });
+
+    it('BLOQUEJA posar-hi algú que no s\'hi ha unit, o fer-ne propietari un altre', async () => {
+      await assertFails(create({ memberUids: ['carla', 'victim-uid'] }));
+      await assertFails(create({ memberUids: ['victim-uid'] }));
+      await assertFails(create({ memberUids: [] }));
+      await assertFails(create({ ownerId: 'victim-uid' }));
+      await assertFails(create({ users: [profile('u-nou', { linkedUid: 'victim-uid' })] }));
+    });
+
+    it.each([
+      ['id que no és el del document', { id: 'un-altre' }], ['nom buit', { name: '' }], ['nom que no és text', { name: { a: 1 } }], ['nom massa llarg', { name: 'x'.repeat(501) }],
+      ['ningú al grup', { users: [] }], ['participants en text', { users: 'carla' }], ['participants nuls', { users: null }], ['participants que només són noms', { users: ['Carla'] }],
+      ['moneda nul·la', { currency: null }], ['moneda en text', { currency: 'EUR' }], ['moneda incompleta', { currency: { code: 'EUR' } }],
+      ['moneda amb un camp inventat', { currency: { ...CURRENCIES[0], hack: true } }], ['nom de la moneda que no és text', { currency: { ...CURRENCIES[0], name: 5 } }],
+      ['moneda inventada', { currency: { ...CURRENCIES[0], code: 'euros' } }], ['idioma de la moneda inventat', { currency: { ...CURRENCIES[0], locale: '???' } }],
+      ['despeses dins del document', { expenses: [expense()] }], ['pagaments dins del document', { payments: [payment('p1')] }], ['activitat dins del document', { logs: [log('l1', 'carla')] }],
+      ['ja eliminat', { isDeleted: true }], ['saldat que no és sí o no', { isSettled: 'sí' }], ['camp inventat', { hack: true }],
+    ])('BLOQUEJA: %s', async (_, changes) => { await assertFails(create(changes)); });
+
+    it.each(['id', 'name', 'users', 'currency', 'createdAt', 'memberUids', 'ownerId'])('BLOQUEJA un grup sense `%s`', async (field) => {
+      const incomplete: Record<string, unknown> = newTrip('nou', 'carla');
+      delete incomplete[field];
+      await assertFails(setDoc(doc(asUser('carla'), tripPath('trip_nou')), incomplete));
+    });
+  });
+
+  describe('dades del grup', () => {
+    const alice = profile('u-alice', { name: 'Alice', linkedUid: 'alice', isAuth: true });
+    const bob = profile('u-bob', { name: 'Bob', linkedUid: 'bob', isAuth: true });
+    const pere = profile('u-pere', { name: 'Pere', headcount: 2 });
+    const path = tripPath('trip_g');
+    const edit = (uid: string, changes: object) => updateDoc(doc(asUser(uid), path), changes);
+    beforeEach(() => seed(path, newTrip('g', 'alice', { memberUids: ['alice', 'bob'], users: [alice, bob, pere] })));
+
+    it('PERMET tots els canvis que fa l\'app', async () => {
+      await assertSucceeds(edit('bob', { name: 'Nom nou', createdAt: new Date().toISOString(), currency: CURRENCIES[1] }));
+      await assertSucceeds(edit('bob', { isSettled: false }));
+      await assertSucceeds(edit('bob', { users: [alice, bob, { ...pere, name: 'Pere Pi', photoUrl: null }] }));
+      await assertSucceeds(edit('bob', { users: [alice, bob, { ...pere, headcount: 20 }] }));
+      await assertSucceeds(edit('bob', { users: [alice, bob, pere, profile('u-anna', { headcount: 1 })] }));
+      await assertSucceeds(edit('bob', { users: [alice, bob, { ...pere, isDeleted: true }, profile('u-anna', { headcount: 1 })] }));
+    });
+
+    it('PERMET que qui havia entrat com a nou es quedi la fitxa de convidat, i que se li desfaci', async () => {
+      const left = { ...bob, linkedUid: null, isAuth: false, isDeleted: true };
+      await assertSucceeds(edit('bob', { users: [alice, left, { ...pere, linkedUid: 'bob', isAuth: true, photoUrl: 'https://foto' }], memberUids: arrayUnion('bob') }));
+      await assertSucceeds(edit('alice', { users: [alice, left, pere], memberUids: ['alice'] }));
+    });
+
+    it.each([
+      ['nom nul', { name: null }], ['nom buit', { name: '' }], ['treure el nom', { name: deleteField() }],
+      ['moneda nul·la', { currency: null }], ['treure la moneda', { currency: deleteField() }], ['mitja moneda', { 'currency.symbol': deleteField() }],
+      ['saldat que no és sí o no', { isSettled: 1 }], ['un altre id', { id: 't1' }], ['camp inventat', { hack: true }],
+      ['despeses dins del document', { expenses: [expense()] }], ['un camp bo i un de dolent', { name: 'Nom nou', currency: 'EUR' }],
+      ['participants en text', { users: 'x' }], ['participants nuls', { users: null }], ['treure els participants', { users: deleteField() }], ['ningú al grup', { users: [] }],
+      ['afegir-hi el compte d\'algú altre', { memberUids: arrayUnion('victim-uid') }], ['treure els membres', { memberUids: deleteField() }], ['membres en text', { memberUids: 'bob' }],
+    ])('BLOQUEJA: %s', async (_, changes) => {
+      await assertFails(edit('alice', changes));
+      await assertFails(edit('bob', changes));
+    });
+
+    it.each([
+      ['una fitxa que desapareix', [alice, bob]], ['una fitxa substituïda per una altra', [alice, bob, profile('u-fals', { name: 'Pere' })]],
+      ['una fitxa repetida en lloc d\'una altra', [alice, bob, bob]], ['una fitxa repetida de més', [alice, bob, pere, pere]], ['una fitxa amb un altre id', [alice, bob, { ...pere, id: 'u-fals' }]],
+      ['una fitxa que passa a ser text', [alice, bob, 'Pere']], ['una fitxa nova que és text', [alice, bob, pere, 'Anna']],
+      ['una fitxa nova sense nom', [alice, bob, pere, { id: 'u-anna' }]], ['una fitxa nova sense id', [alice, bob, pere, { name: 'Anna' }]],
+      ['nom buit', [alice, bob, { ...pere, name: '' }]], ['nom que no és text', [alice, bob, { ...pere, name: { a: 1 } }]], ['nom massa llarg', [alice, bob, { ...pere, name: 'x'.repeat(501) }]],
+      ['cap persona', [alice, bob, { ...pere, headcount: 0 }]], ['mitja persona', [alice, bob, { ...pere, headcount: 1.5 }]], ['massa persones', [alice, bob, { ...pere, headcount: 101 }]],
+      ['foto que no és text', [alice, bob, { ...pere, photoUrl: 5 }]], ['eliminat que no és sí o no', [alice, bob, { ...pere, isDeleted: 'sí' }]],
+      ['un correu', [alice, bob, { ...pere, email: 'pere@exemple.cat' }]], ['camp inventat', [alice, bob, { ...pere, hack: true }]],
+      ['enllaçada al compte d\'algú altre', [alice, bob, { ...pere, linkedUid: 'victim-uid' }]],
+      ['una de bona i una de dolenta', [{ ...alice, name: 'Àlex' }, bob, { ...pere, name: '' }]],
+      ['tothom alhora', [{ ...alice, name: 'x' }, { ...bob, name: 'x' }, { ...pere, name: 'x' }]],
+    ])('BLOQUEJA als participants: %s', async (_, users) => { await assertFails(edit('bob', { users })); });
+
+    it('només el propietari pot amagar el grup a tothom, com feien les versions antigues', async () => {
+      await assertFails(edit('bob', { isDeleted: true }));
+      await assertSucceeds(edit('alice', { isDeleted: true }));
+    });
+
+    it('BLOQUEJA unir-se amb una fitxa mal feta', async () => {
+      const join = (changes: object) => edit('mallory', {
+        users: [alice, bob, pere, profile('u-mallory', { linkedUid: 'mallory', isAuth: true, ...changes })], memberUids: arrayUnion('mallory'),
+      });
+      for (const changes of [{ name: '' }, { name: null }, { id: 5 }, { headcount: -1 }, { photoUrl: {} }, { isDeleted: 0 }, { email: 'a@b.cat' }, { hack: true }]) await assertFails(join(changes));
+      await assertFails(edit('mallory', { users: [alice, bob, { ...pere, linkedUid: 'mallory', isAuth: 'sí' }], memberUids: arrayUnion('mallory') }));
+      await assertSucceeds(join({}));
+    });
+
+    it('PERMET canviar una fitxa en un grup enorme', async () => {
+      const users = Array.from({ length: 400 }, (_, i) => profile(`u${i}`, { headcount: 2 }));
+      await seed(path, newTrip('g', 'alice', { users }));
+      await assertSucceeds(edit('alice', { users: users.map((u, i) => (i === 200 ? { ...u, name: 'Nou' } : u)) }));
+    });
+  });
+
+  describe('grups antics amb dades que avui no acceptaríem', () => {
+    const path = tripPath('trip_old');
+    const edit = (changes: object) => updateDoc(doc(asUser('alice'), path), changes);
+    // Un grup creat per les primeres versions, sense la majoria de camps d'avui.
+    const old = { name: '', memberUids: ['alice'], createdAt: null, color: 'blau', users: [{ id: 1767350000000, name: 'Alice', linkedUid: 'alice', avatar: 3 }, { id: 'u-pere', name: '' }] };
+    beforeEach(() => seed(path, old));
+
+    it('PERMET canviar-ne una cosa sense arreglar la resta', async () => {
+      await assertSucceeds(edit({ isSettled: true }));
+      await assertSucceeds(edit({ users: [{ ...old.users[0], name: 'Àlex' }, old.users[1]] }));
+      await assertSucceeds(edit({ users: [{ ...old.users[0], name: 'Àlex' }, old.users[1], profile('u-nou')] }));
+      await assertSucceeds(edit({ name: 'Nom nou', createdAt: '2027-01-02', currency: CURRENCIES[0] }));
+    });
+
+    it('BLOQUEJA aprofitar-ho per colar-hi valors dolents nous', async () => {
+      await assertFails(edit({ color: 'verd' }));
+      await assertFails(edit({ users: [{ ...old.users[0], avatar: 4 }, old.users[1]] }));
+      await assertFails(edit({ users: [old.users[0], { ...old.users[1], id: 'u-fals' }] }));
+    });
+
+    // Si falla perquè hi caben menys fitxes, és que la regla s'ha fet més llarga.
+    it('PERMET treure el correu de 16 fitxes alhora, però no aprofitar-ho per canviar res més', async () => {
+      const clean = Array.from({ length: 17 }, (_, i) => profile(`u${i}`));
+      const withEmails = clean.map(u => ({ ...u, email: `${u.id}@exemple.cat` }));
+      const pwned = (position: number) => clean.map((u, i) => (i === position ? { ...u, name: 'PWNED' } : u));
+      await seed(path, { ...old, users: withEmails });
+      await assertFails(edit({ users: pwned(16) }));
+
+      clean.pop();
+      await seed(path, { ...old, users: withEmails.slice(0, 16) });
+      for (let i = 0; i < 16; i++) await assertFails(edit({ users: pwned(i) }));
+      await assertFails(edit({ users: clean.map(u => ({ ...u, email: 'un@altre.cat' })) }));
+      await assertSucceeds(edit({ users: clean }));
+    });
+
+    // El mateix que escriu useTripMigration.ts.
+    it('PERMET fer fitxes dels participants que només eren un nom', async () => {
+      const names = Array.from({ length: 40 }, (_, i) => `Persona ${i}, de Vic`);
+      await seed(path, { ...old, users: names, expenses: [{ title: 'Sopar', payer: names[0] }] });
+      const users = names.map((name, i) => ({ id: `u${i}`, name, isDeleted: false }));
+      await assertFails(edit({ users: users.slice(1) }));
+      await assertFails(edit({ users: [...names, { hack: true }] }));
+      await assertSucceeds(edit({ users, expenses: [{ title: 'Sopar', payer: 'u0', splitDetails: {} }] }));
+    });
+  });
+
+  describe('dates', () => {
+    const trip = tripPath('trip_t1');
+    const write: Record<string, (date: unknown) => Promise<void>> = {
+      'd\'una despesa nova': date => setDoc(doc(collection(asUser('bob'), `${trip}/expenses`)), expense({ date })),
+      'd\'una despesa que ja hi era': date => updateDoc(doc(asUser('bob'), `${trip}/expenses/e1`), { date }),
+      'd\'un pagament': date => { const id = crypto.randomUUID(); return setDoc(doc(asUser('bob'), `${trip}/payments/${id}`), payment(id, { date })); },
+      'd\'una entrada de l\'activitat': timestamp => { const id = crypto.randomUUID(); return setDoc(doc(asUser('bob'), `${trip}/logs/${id}`), log(id, 'bob', { timestamp })); },
+      'd\'un grup nou': createdAt => { const id = crypto.randomUUID(); return setDoc(doc(asUser('bob'), tripPath(`trip_${id}`)), newTrip(id, 'bob', { createdAt })); },
+      'd\'un grup que ja hi era': createdAt => updateDoc(doc(asUser('bob'), trip), { createdAt }),
+    };
+
+    it.each(Object.keys(write))('la data %s ha de ser possible', async (name) => {
+      for (const date of possibleDates) await assertSucceeds(write[name](date));
+      for (const date of impossibleDates) await assertFails(write[name](date));
     });
   });
 
@@ -602,22 +785,27 @@ describe('firestore.rules — subcol·leccions (expenses/payments/logs)', () => 
     const path = tripPath('trip_old_lists');
     const old = {
       name: 'Antic', ownerId: 'alice', memberUids: ['alice', 'bob'], users: [],
-      payments: [payment('p1'), payment('p2')], logs: [log('l1', 'alice'), log('l2', 'carla')],
+      payments: [payment('p1'), payment('p2'), { id: 'p3', from: 'Pere', to: 'u-alice', amount: 10.5, date: 'ahir' }], logs: [log('l1', 'alice'), log('l2', 'carla')],
     };
     beforeEach(() => seed(path, old));
 
     // El mateix lot que useTripMigration.ts.
-    const migrate = (uid: string, logs: { id: string }[] = old.logs) => {
+    const migrate = (uid: string, logs: { id: string }[] = old.logs, payments: { id: string }[] = old.payments) => {
       const db = asUser(uid);
       const batch = writeBatch(db);
       logs.forEach(entry => batch.set(doc(db, `${path}/logs/${entry.id}`), entry));
-      old.payments.forEach(entry => batch.set(doc(db, `${path}/payments/${entry.id}`), entry));
+      payments.forEach(entry => batch.set(doc(db, `${path}/payments/${entry.id}`), entry));
       batch.update(doc(db, path), { logs: deleteField(), payments: deleteField() });
       return batch.commit();
     };
 
     it('PERMET moure-ho a les subcol·leccions, encara que l\'activitat sigui d\'altres', async () => {
       await assertSucceeds(migrate('bob'));
+    });
+
+    it('BLOQUEJA canviar un pagament mentre es mou, o copiar-lo amb un altre id', async () => {
+      await assertFails(migrate('bob', old.logs, [{ ...old.payments[2], amount: 99.5 }]));
+      await assertFails(setDoc(doc(asUser('bob'), `${path}/payments/p4`), old.payments[2]));
     });
 
     it('BLOQUEJA canviar l\'activitat d\'un altre mentre es mou', async () => {

@@ -48,7 +48,8 @@ service cloud.firestore {
           newData.users.size() == oldData.users.size() + 1 &&
           newData.users.hasAll(oldData.users) &&
           addedUsers.size() == 1 &&
-          addedUsers[0].linkedUid == uid
+          addedUsers[0].linkedUid == uid &&
+          isNewUser(addedUsers[0])
         ) || claimsGuestProfile(oldData.users, newData.users, uid);
 
         return isAuthenticated()
@@ -70,7 +71,8 @@ service cloud.firestore {
           && before[0].get('linkedUid', null) == null
           && before[0].get('isDeleted', false) == false
           && after[0].linkedUid == uid
-          && after[0].diff(before[0]).affectedKeys().hasOnly(['linkedUid', 'isAuth', 'photoUrl']);
+          && after[0].diff(before[0]).affectedKeys().hasOnly(['linkedUid', 'isAuth', 'photoUrl'])
+          && isValidUser(after[0], after[0].diff(before[0]).affectedKeys());
       }
 
       // Propietari: `ownerId` si existeix; pels viatges anteriors a aquest camp,
@@ -113,8 +115,123 @@ service cloud.firestore {
         return after == before || before.hasAll(after);
       }
 
+      // VALIDACIÓ DEL DOCUMENT DEL GRUP
+      //
+      // Totes les pantalles en depenen: una llista de participants que no ho és, o una
+      // moneda buida, deixaria el grup (i l'inici de tots els membres) sense poder-se obrir.
+      // Com a les despeses, només es miren els camps que canvien, perquè els grups antics
+      // continuïn funcionant, i els límits són més amples que els del formulari.
+
+      // Enllaçar una fitxa només es pot fer amb el compte propi, com fa `claimGuest`.
+      function isValidUser(user, changed) {
+        return changed.hasOnly(['id', 'name', 'isAuth', 'linkedUid', 'photoUrl', 'isDeleted', 'headcount'])
+          && (!('id' in changed) || isText(user.id, 200))
+          && (!('name' in changed) || isText(user.name, 500))
+          && (!('isAuth' in changed) || user.isAuth is bool)
+          && (!('linkedUid' in changed) || user.linkedUid == null || user.linkedUid == request.auth.uid)
+          && (!('photoUrl' in changed) || user.photoUrl == null || isText(user.photoUrl, 2000))
+          && (!('isDeleted' in changed) || user.isDeleted is bool)
+          && (!('headcount' in changed) || (user.headcount is int && user.headcount > 0 && user.headcount <= 100));
+      }
+
+      function isNewUser(user) {
+        return user.keys().hasAll(['id', 'name']) && isValidUser(user, user.keys());
+      }
+
+      // Una fitxa conserva sempre l'`id`: és el que la lliga amb les despeses.
+      function isValidUserAt(added, removed, i) {
+        return i < removed.size()
+          ? added[i].id == removed[i].id && isValidUser(added[i], added[i].diff(removed[i]).affectedKeys())
+          : isNewUser(added[i]);
+      }
+
+      // Les primeres versions desaven el correu de cadascú, i l'app el treu de totes les
+      // fitxes alhora (cleanStoredEmails).
+      function dropsEmail(added, removed, i) {
+        return i >= added.size()
+          || (added[i].diff(removed[i]).affectedKeys().hasOnly(['email']) && !('email' in added[i]));
+      }
+
+      function dropsEmails(added, removed) {
+        return added.size() <= 16
+          && dropsEmail(added, removed, 0) && dropsEmail(added, removed, 1) && dropsEmail(added, removed, 2) && dropsEmail(added, removed, 3)
+          && (added.size() <= 4 || (dropsEmail(added, removed, 4) && dropsEmail(added, removed, 5) && dropsEmail(added, removed, 6) && dropsEmail(added, removed, 7)))
+          && (added.size() <= 8 || (dropsEmail(added, removed, 8) && dropsEmail(added, removed, 9) && dropsEmail(added, removed, 10) && dropsEmail(added, removed, 11)))
+          && (added.size() <= 12 || (dropsEmail(added, removed, 12) && dropsEmail(added, removed, 13) && dropsEmail(added, removed, 14) && dropsEmail(added, removed, 15)));
+      }
+
+      // Ningú desapareix de la llista: qui marxa s'hi queda marcat, perquè els saldos
+      // quadrin. Les fitxes que canvien surten en el mateix ordre a `added` i a `removed`,
+      // i les noves van al final. Les regles no tenen bucles i Firestore talla les que són
+      // massa llargues: per això es miren d'una en una i n'hi ha un màxim. L'app en canvia
+      // dues com a molt (`claimGuest`), tret de quan treu els correus.
+      //
+      // Als primers grups els participants eren només un nom, i no es poden obrir fins que
+      // useTripMigration en fa fitxes: allà només es mira que no en falti cap.
+      function isValidUserList(users, before) {
+        let added = users.removeAll(before);
+        let removed = before.removeAll(users);
+        return users is list
+          && users.size() > 0
+          && added.size() - removed.size() == users.size() - before.size()
+          && added.size() >= removed.size()
+          && (
+            added.size() == 0 ||
+            (added.size() == 1 && isValidUserAt(added, removed, 0)) ||
+            (added.size() == 2 && isValidUserAt(added, removed, 0) && isValidUserAt(added, removed, 1)) ||
+            (before[0] is string && added.size() == before.size()) ||
+            dropsEmails(added, removed)
+          );
+      }
+
+      function isValidCurrency(currency) {
+        return currency.keys().hasOnly(['code', 'symbol', 'locale', 'name'])
+          && currency.code.matches('[A-Z]{3}')
+          && isText(currency.symbol, 10)
+          && currency.locale.matches('[a-z]{2,3}(-[A-Z]{2})?')
+          && (!('name' in currency) || isText(currency.name, 100));
+      }
+
+      function isValidTrip(data, changed) {
+        return (!('name' in changed) || isText(data.name, 500))
+          && (!('currency' in changed) || isValidCurrency(data.currency))
+          && (!('createdAt' in changed) || isIsoDate(data.createdAt))
+          && (!('isSettled' in changed) || data.isSettled is bool);
+      }
+
+      // Un grup nou és només de qui el crea: posar-hi el compte d'algú altre faria que li
+      // sortís a l'inici sense haver-s'hi unit.
+      function isValidNewTrip(data) {
+        return data.keys().hasOnly(['id', 'name', 'users', 'expenses', 'currency', 'createdAt', 'memberUids', 'ownerId', 'logs', 'payments', 'isDeleted', 'isSettled'])
+          && data.keys().hasAll(['id', 'name', 'users', 'currency', 'createdAt', 'memberUids', 'ownerId'])
+          && tripId == 'trip_' + data.id
+          && data.ownerId == request.auth.uid
+          && data.memberUids == [request.auth.uid]
+          && data.get('expenses', []) == []
+          && data.get('payments', []) == []
+          && data.get('logs', []) == []
+          && data.get('isDeleted', false) == false
+          && isValidUserList(data.users, [])
+          && isValidTrip(data, data.keys());
+      }
+
+      // `id` no canvia mai: l'app el fa servir per saber a quin grup escriu. `memberUids`
+      // només es pot escurçar, perquè cadascú s'hi afegeix ell mateix (`isSelfJoin`).
+      // `isDeleted` amagava el grup a tothom a les versions antigues: només el propietari.
+      function isValidTripUpdate() {
+        let data = request.resource.data;
+        let changed = data.diff(resource.data).affectedKeys();
+        return changed.hasOnly(['name', 'users', 'expenses', 'currency', 'createdAt', 'memberUids', 'ownerId', 'logs', 'payments', 'isDeleted', 'isSettled'])
+          && data.memberUids is list
+          && onlyShrinks('memberUids')
+          && (!('users' in changed) || isValidUserList(data.users, resource.data.get('users', [])))
+          && (!('expenses' in changed) || (data.expenses is list && data.expenses.size() <= resource.data.get('expenses', []).size()))
+          && (!('isDeleted' in changed) || (data.isDeleted is bool && isTripOwner()))
+          && isValidTrip(data, changed);
+      }
+
       // REGLES DEL DOCUMENT PRINCIPAL
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidNewTrip(request.resource.data);
       // `get` (per ID) es manté obert a qualsevol autenticat: joinTrip necessita
       // llegir `users` d'un viatge abans de ser-ne membre (per detectar reincorporacions
       // per email) i el codi/enllaç d'invitació ja fa de "capability" — cal conèixer
@@ -126,7 +243,7 @@ service cloud.firestore {
       // — exactament el que ja fa TripService.getUserTrips — i rebutja qualsevol altra.
       allow get: if isAuthenticated();
       allow list: if isAuthenticated() && request.auth.uid in resource.data.memberUids;
-      allow update: if isTripMemberBefore() ? (keepsOwner() && keepsLegacyLists()) : isSelfJoin();
+      allow update: if isTripMemberBefore() ? (keepsOwner() && keepsLegacyLists() && isValidTripUpdate()) : isSelfJoin();
       allow delete: if isTripOwner();
 
       // [FIX DEFINITIU]: Comprovem si l'usuari és membre ARA MATEIX (get) 
@@ -164,9 +281,13 @@ service cloud.firestore {
         return value is int && value > 0 && value <= 9007199254740991;
       }
 
-      // "2027-01-02" o "2027-01-02T10:00:00.000Z".
+      // "2027-01-02" o "2027-01-02T10:00:00.000Z", amb els dies que té cada mes. L'únic dia
+      // impossible que passa és el 29 de febrer d'un any que no és de traspàs.
       function isIsoDate(value) {
-        return isText(value, 40) && value.matches('[0-9]{4,6}-[0-9]{2}-[0-9]{2}(T.*)?');
+        return isText(value, 40) && value.matches(
+          '[0-9]{4,6}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))' +
+          '(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,9})?Z)?'
+        );
       }
 
       // Les regles no tenen bucles: ajuntar la llista en un text i tornar-la a separar
@@ -249,10 +370,14 @@ service cloud.firestore {
           && isValidExpense(request.resource.data, resource.data, request.resource.data.diff(resource.data).affectedKeys());
       }
 
-      // Un pagament no s'edita: s'anul·la i se'n fa un altre.
+      // Un pagament no s'edita: s'anul·la i se'n fa un altre. Els que ja eren al document
+      // d'un grup antic es mouen tal com estaven: si no, no es podrien anul·lar mai.
       match /payments/{paymentId} {
         allow read, delete: if isParentTripMember();
-        allow create: if isParentTripMember() && isValidPayment(request.resource.data, paymentId);
+        allow create: if isParentTripMember() && (
+          isValidPayment(request.resource.data, paymentId) ||
+          (request.resource.data.id == paymentId && request.resource.data in parentTrip().get('payments', []))
+        );
         allow update: if isParentTripMember() && isUnchanged();
       }
 

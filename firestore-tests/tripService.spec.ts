@@ -10,6 +10,7 @@ import { Firestore, collection, doc, getDoc, getDocs, setDoc } from 'firebase/fi
 import type { User } from 'firebase/auth';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { Expense, Payment, TripData, TripUser, toCents } from '../src/types';
+import { CURRENCIES } from '../src/utils/constants';
 
 const session = vi.hoisted(() => ({
   db: undefined as Firestore | undefined,
@@ -128,13 +129,14 @@ describe('TripService amb les regles posades', () => {
 
   it('canvia la configuració, els noms, les persones i els convidats', async () => {
     signIn('bob');
-    expect(await TripService.updateTrip('t1', { name: 'Nom nou' })).toBe('synced');
+    expect(await TripService.updateTrip('t1', { name: 'Nom nou', createdAt: new Date().toISOString(), currency: CURRENCIES[1] })).toBe('synced');
+    expect(await TripService.updateTrip('t1', { name: 'Nom nou', createdAt: new Date().toISOString(), currency: undefined })).toBe('synced');
     await TripService.updateTripSettledState('t1', false);
     await TripService.updateTripUserName('t1', 'u-pere', 'Pere Pi');
     await TripService.updateTripUserHeadcount('t1', 'u-pere', 3);
     await TripService.addGuest('t1', 'Marta', 1);
     await TripService.removeMember('t1', 'u-pere');
-    expect(await read('logs')).toHaveLength(5);
+    expect(await read('logs')).toHaveLength(6);
   });
 
   it('s\'hi uneix algú, es queda una fitxa de convidat, se li desfà i surt del grup', async () => {
@@ -150,6 +152,23 @@ describe('TripService amb les regles posades', () => {
     expect((await TripService.joinTrip('t1', dan, { guestId: 'u-pere' })).status).toBe('joined');
     await TripService.leaveTrip('t1', 'u-pere');
     expect(await read('logs')).toHaveLength(5);
+  });
+
+  it('arregla els grups antics: treu els correus i fa fitxes dels noms', async () => {
+    const trip = async () => {
+      let data: Record<string, unknown> = {};
+      await testEnv.withSecurityRulesDisabled(async (ctx) => { data = (await getDoc(doc(ctx.firestore(), TRIP))).data() ?? {}; });
+      return data;
+    };
+    await seed(TRIP, { name: 'Antic', memberUids: ['alice'], users: users.map(u => ({ ...u, email: `${u.id}@exemple.cat` })) });
+    signIn('alice');
+    await TripService.getUserTrips('alice');
+    await vi.waitFor(async () => expect((await trip()).users).toEqual(users), { timeout: 5000 });
+
+    await seed(TRIP, { name: 'Antic', memberUids: ['alice'], users: ['Alice', 'Bob', 'Pere'], expenses: [] });
+    const profiles = ['Alice', 'Bob', 'Pere'].map(name => ({ id: crypto.randomUUID(), name, isDeleted: false }));
+    expect(await TripService.updateTrip('t1', { users: profiles, expenses: [] })).toBe('synced');
+    expect((await trip()).users).toEqual(profiles);
   });
 
   it('el propietari elimina el grup amb tot el que té; un altre membre no pot', async () => {
