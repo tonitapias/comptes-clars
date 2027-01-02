@@ -7,6 +7,7 @@ import { signOut, User } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import { TripService } from '../services/tripService';
 import { CURRENCIES } from '../utils/constants';
+import { LITERALS } from '../constants/literals';
 import { TripData, TripUser } from '../types';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -192,6 +193,10 @@ export default function LandingPage({ user }: LandingPageProps) {
 
   const confirmLeaveTrip = async () => {
     if (!confirmModal.tripId || !user) return;
+    if (!navigator.onLine) {
+      showToast(LITERALS.ERRORS.NETWORK, "error");
+      return;
+    }
 
     setIsLeaving(true);
 

@@ -186,3 +186,90 @@ describe('TripService amb les regles posades', () => {
     });
   });
 });
+
+// Amb els reintents i les esperes, cada xoc pot durar uns quants segons.
+describe('diverses persones canvien els participants alhora', { timeout: 20000 }, () => {
+  // Cada mòbil té el seu client de Firestore i la seva còpia del servei: el de sobre
+  // comparteix la sessió, i aquí cal que n'hi hagi unes quantes de vives alhora.
+  const openPhone = async (uid: string) => {
+    const db = testEnv.authenticatedContext(uid).firestore({ ignoreUndefinedProperties: true });
+    const currentUser = { uid, displayName: uid, photoURL: null } as User;
+    vi.resetModules();
+    vi.doMock('../src/config/firebase', () => ({ db, auth: { currentUser }, appId: 'comptes-clars-v1' }));
+    const { TripService: service } = await import('../src/services/tripService');
+    return { uid, user: currentUser, service };
+  };
+  type Phone = Awaited<ReturnType<typeof openPhone>>;
+
+  const members = ['a', 'b', 'c', 'd', 'e'];
+  const newcomers = ['f', 'g', 'h', 'i', 'j'];
+  const profiles: TripUser[] = members.map(uid => ({ id: `u-${uid}`, name: uid, linkedUid: uid, isAuth: true }));
+  const phones: Record<string, Phone> = {};
+
+  const readTrip = async () => {
+    let trip = {} as TripData;
+    await testEnv.withSecurityRulesDisabled(async (ctx) => { trip = (await getDoc(doc(ctx.firestore(), TRIP))).data() as TripData; });
+    return trip;
+  };
+  const join = (uid: string) => phones[uid].service.joinTrip('t1', phones[uid].user, { guestId: null });
+
+  beforeAll(async () => {
+    for (const uid of [...members, ...newcomers]) phones[uid] = await openPhone(uid);
+  });
+  beforeEach(() => seed(TRIP, { id: 't1', name: 'Viatge', ownerId: 'a', memberUids: members, users: profiles, isDeleted: false, isSettled: true }));
+
+  it('es desen tots els canvis de nom', async () => {
+    await Promise.all(members.map(uid => phones[uid].service.updateTripUserName('t1', `u-${uid}`, `Nou ${uid}`)));
+    expect((await readTrip()).users.map(u => u.name)).toEqual(members.map(uid => `Nou ${uid}`));
+    expect(await read('logs')).toHaveLength(members.length);
+  });
+
+  it('es desen tots els convidats', async () => {
+    await Promise.all(members.map(uid => phones[uid].service.addGuest('t1', `Convidat de ${uid}`, 1)));
+    expect((await readTrip()).users.map(u => u.name).sort()).toEqual([...members, ...members.map(uid => `Convidat de ${uid}`)].sort());
+    expect(await read('logs')).toHaveLength(members.length);
+  });
+
+  it('hi entra tothom, una sola vegada', async () => {
+    await Promise.all(newcomers.map(join));
+    const trip = await readTrip();
+    expect(trip.users.map(u => u.linkedUid).sort()).toEqual([...members, ...newcomers]);
+    expect([...(trip.memberUids ?? [])].sort()).toEqual([...members, ...newcomers]);
+  });
+
+  it('uns marxen, n\'expulsen un altre i hi entra gent sense que es perdi res', async () => {
+    await Promise.all([
+      phones.b.service.leaveTrip('t1', 'u-b'),
+      phones.c.service.leaveTrip('t1', 'u-c'),
+      phones.a.service.removeMember('t1', 'u-d'),
+      phones.e.service.updateTripUserName('t1', 'u-e', 'Nou e'),
+      join('f'),
+      join('g'),
+    ]);
+    const trip = await readTrip();
+    expect([...(trip.memberUids ?? [])].sort()).toEqual(['a', 'e', 'f', 'g']);
+    expect(trip.users.filter(u => u.linkedUid).map(u => u.linkedUid).sort()).toEqual(['a', 'e', 'f', 'g']);
+    expect(trip.users.find(u => u.id === 'u-b')).toMatchObject({ name: 'b', linkedUid: null, isAuth: false });
+    expect(trip.users.find(u => u.id === 'u-d')).toMatchObject({ isDeleted: true, linkedUid: null });
+    expect(trip.users.find(u => u.id === 'u-e')?.name).toBe('Nou e');
+  });
+
+  it('dues persones no afegeixen el mateix convidat', async () => {
+    const results = await Promise.allSettled(['a', 'b'].map(uid => phones[uid].service.addGuest('t1', 'Marta', 1)));
+    expect(results.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find(r => r.status === 'rejected')).toMatchObject({ reason: { message: 'ERRORS.NAME_TAKEN' } });
+    expect((await readTrip()).users.filter(u => u.name === 'Marta')).toHaveLength(1);
+  });
+
+  it('a qui no és del grup se li diu de seguida que no té permís', async () => {
+    const start = Date.now();
+    await expect(phones.f.service.updateTripUserName('t1', 'u-a', 'Intrús')).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect((await readTrip()).users[0].name).toBe('a');
+  });
+
+  it('no diu que ha desat el nom d\'una fitxa que ja no hi és', async () => {
+    await expect(phones.a.service.updateTripUserName('t1', 'u-fora', 'Ningú')).rejects.toThrow('ERRORS.USER_NOT_FOUND');
+    expect(await read('logs')).toHaveLength(0);
+  });
+});

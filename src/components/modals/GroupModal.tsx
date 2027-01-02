@@ -13,6 +13,7 @@ import { TripService } from '../../services/tripService';
 import AddGuestForm from './AddGuestForm';
 import HeadcountSelect from './HeadcountSelect';
 import { useHapticFeedback } from '../../hooks/useHapticFeedback';
+import { LITERALS } from '../../constants/literals';
 import { countPeople, formatHeadcount, getActiveUsers, getHeadcount } from '../../utils/participants';
 import { canUnlinkAccount } from '../../utils/guests';
 
@@ -34,7 +35,7 @@ interface GroupModalProps {
 }
 
 export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'members', removeMember, updateHeadcount, addGuest, claimGuestProfile, unlinkAccount }: GroupModalProps) {
-  const { tripData, currentUser } = useTripMeta();
+  const { tripData, currentUser, isOffline } = useTripMeta();
   const { trigger } = useHapticFeedback();
 
   const [activeTab, setActiveTab] = useState<'members' | 'share'>(initialTab);
@@ -104,7 +105,11 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
   };
 
   const handleSaveName = async () => {
-    if (!editingUserId || !tempName.trim()) return;
+    if (!editingUserId || !tempName.trim() || loadingAction) return;
+    if (isOffline) {
+      showToast(LITERALS.ERRORS.NETWORK, 'error');
+      return;
+    }
     trigger('success');
     setLoadingAction(editingUserId);
     try {
@@ -176,7 +181,7 @@ export default function GroupModal({ isOpen, onClose, showToast, initialTab = 'm
                   {editingUserId === u.id ? (
                     <div className="flex items-center gap-2">
                       <input type="text" aria-label={`Nom de ${u.name}`} value={tempName} autoFocus onChange={(e) => setTempName(e.target.value)} className={`${field} !bg-white dark:!bg-cacau`} onKeyDown={(e) => { if (e.key === 'Enter') handleSaveName(); if (e.key === 'Escape') setEditingUserId(null); }} />
-                      <button type="button" onClick={handleSaveName} aria-label="Desar el nom" title="Desar el nom" className={iconButton}><Check size={22} strokeWidth={3} /></button>
+                      <button type="button" onClick={handleSaveName} disabled={!!loadingAction} aria-label="Desar el nom" title="Desar el nom" className={iconButton}><Check size={22} strokeWidth={3} /></button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-3">

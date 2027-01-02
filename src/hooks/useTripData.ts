@@ -5,6 +5,7 @@ import { db } from '../config/firebase';
 import { DB_PATHS } from '../config/dbPaths';
 import { TripData, Expense, Payment, LogEntry } from '../types';
 import { getPendingIds } from '../utils/pendingWrites';
+import { toExpenseCategory } from '../utils/categories';
 
 const deduplicate = <T extends { id: string }>(arr1: T[], arr2: T[]): T[] => {
   const map = new Map<string, T>();
@@ -188,7 +189,10 @@ export function useTripData(tripId: string | undefined, uid: string | undefined)
 
     const unsubExpenses = subscribeWithPending(DB_PATHS.getExpensesCollectionPath(tripId),
       (docs) => {
-        const data = docs.map(doc => ({ id: doc.id, ...doc.data() })) as Expense[];
+        const data = docs.map(doc => {
+          const expense = doc.data();
+          return { id: doc.id, ...expense, category: toExpenseCategory(expense.category) };
+        }) as Expense[];
         dispatch({ type: 'EXPENSES_SUCCESS', payload: data });
       },
       (docs) => dispatch({ type: 'PENDING_CHANGED', key: 'pendingExpenseIds', docs }),

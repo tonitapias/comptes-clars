@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { CategoryId, TripUser, Expense, Currency } from '../types';
-import { CATEGORIES } from '../utils/constants';
+import { toExpenseCategory } from '../utils/categories';
 import {
   SplitInputsByMode, SplitMode, getInitialSplitInputs, getInitialSplitMode,
   getPercentStats, parseSplitInput, toSplitType
@@ -51,7 +51,7 @@ export function useExpenseForm({ initialData, users, defaultPayerId, onSubmit, s
     title: initialData?.title || '',
     amount: initialAmount,
     payer: initialData?.payer || defaultPayerId,
-    category: initialData?.category || CATEGORIES[0].id,
+    category: toExpenseCategory(initialData?.category),
     date: initialData?.date || new Date().toISOString().split('T')[0],
     splitMode: getInitialSplitMode(initialData, users),
     involved: initialData?.involved || users.map(u => u.id),

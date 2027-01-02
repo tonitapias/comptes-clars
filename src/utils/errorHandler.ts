@@ -7,7 +7,7 @@ interface FirebaseError extends Error {
   code: string;
 }
 
-const isFirebaseError = (error: unknown): error is FirebaseError => {
+export const isFirebaseError = (error: unknown): error is FirebaseError => {
   return typeof error === 'object' && error !== null && 'code' in error && 'message' in error;
 };
 
