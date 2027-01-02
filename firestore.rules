@@ -184,6 +184,17 @@ service cloud.firestore {
           );
       }
 
+      // Fins al desembre del 2026 (2.3.5) l'app hi desava el correu de qui creava el grup, i un
+      // mòbil que no s'ha obert des de llavors encara fa servir aquell codi el primer cop: si
+      // es rebutgés, un grup creat sense connexió es perdria amb totes les seves despeses.
+      // Només s'hi accepta el correu propi, i l'app el treu després (cleanStoredEmails).
+      function isCreatorWithEmail(users) {
+        return users.size() == 1
+          && users[0].email == request.auth.token.email
+          && users[0].keys().hasAll(['id', 'name'])
+          && isValidUser(users[0], users[0].keys().removeAll(['email']));
+      }
+
       function isValidCurrency(currency) {
         return currency.keys().hasOnly(['code', 'symbol', 'locale', 'name'])
           && currency.code.matches('[A-Z]{3}')
@@ -211,7 +222,7 @@ service cloud.firestore {
           && data.get('payments', []) == []
           && data.get('logs', []) == []
           && data.get('isDeleted', false) == false
-          && isValidUserList(data.users, [])
+          && (isValidUserList(data.users, []) || isCreatorWithEmail(data.users))
           && isValidTrip(data, data.keys());
       }
 

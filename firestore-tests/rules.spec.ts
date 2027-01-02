@@ -283,6 +283,23 @@ describe('firestore.rules — document del viatge', () => {
       await assertSucceeds(create({ name: 'ç'.repeat(500), users: [profile('u-nou', { name: '👨‍👩‍👧'.repeat(50), linkedUid: 'carla', photoUrl: `https://${'x'.repeat(1900)}` })] }));
     });
 
+    // Fins a la 2.3.5 hi anava el correu, i qui no ha obert l'app des de llavors encara l'envia.
+    it('PERMET el grup que crea una versió antiga, amb el correu de qui el crea i de ningú més', async () => {
+      const db = testEnv.authenticatedContext('carla', { email: 'carla@exemple.cat' }).firestore();
+      const carla = profile('u-nou', { linkedUid: 'carla', isAuth: true, email: 'carla@exemple.cat' });
+      const createOld = (users: object[], from = db) => setDoc(doc(from, tripPath('trip_nou')), newTrip('nou', 'carla', { users }));
+
+      for (const changes of [{ email: 'victima@exemple.cat' }, { email: null }, { email: { a: 1 } }, { name: '' }, { linkedUid: 'victim-uid' }, { hack: true }]) await assertFails(createOld([{ ...carla, ...changes }]));
+      await assertFails(createOld([carla, profile('u-pere', { email: 'pere@exemple.cat' })]));
+      await assertFails(createOld([carla], asUser('carla')));
+      await assertSucceeds(createOld([carla]));
+
+      // Amb el correu desat, la resta ha d'anar com sempre: apuntar despeses, canviar el nom i treure'l.
+      await assertSucceeds(setDoc(doc(db, `${tripPath('trip_nou')}/expenses/e1`), expense()));
+      await assertSucceeds(updateDoc(doc(db, tripPath('trip_nou')), { users: [{ ...carla, name: 'Carla P.' }] }));
+      await assertSucceeds(updateDoc(doc(db, tripPath('trip_nou')), { users: [profile('u-nou', { name: 'Carla P.', linkedUid: 'carla', isAuth: true })] }));
+    });
+
     it('BLOQUEJA posar-hi algú que no s\'hi ha unit, o fer-ne propietari un altre', async () => {
       await assertFails(create({ memberUids: ['carla', 'victim-uid'] }));
       await assertFails(create({ memberUids: ['victim-uid'] }));
